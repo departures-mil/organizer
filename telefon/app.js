@@ -2,7 +2,7 @@
  * tarih, not), sınıflandırma ağaçları, arama, sıralama, toplu taşıma/silme, ustalar ve dükkanlar, ayarlar, yedek, bulut. */
 "use strict";
 
-const APP_VERSION = "2.3.1";   // semver (2.2.0'dan beri ekranda da aynı); eski 2.1.0.x güncelleyicileri bunu "daha yeni" görür
+const APP_VERSION = "2.3.2";   // semver (2.2.0'dan beri ekranda da aynı); eski 2.1.0.x güncelleyicileri bunu "daha yeni" görür
 function goster(v) {
   const p = String(v === undefined ? APP_VERSION : (v || "")).trim().split(".").filter(x => x !== "");
   if (!p.length) return "";
@@ -1320,7 +1320,11 @@ const App = {
       await Store.set("price_auto_v1", "1");
     }
     TopBar.init();
-    if (Store.get("start_page", "panel") === "panel") this.tab = 3;   // 2.3.0: açılışta Ana sayfa
+    if (!Store.get("start_items_v1", null)) {   // 2.3.2: telefonda açılışta Eşyalar (Ana sayfa atlanır), bir kerelik geçiş
+      await Store.set("start_page", "items");
+      await Store.set("start_items_v1", "1");
+    }
+    this.tab = Store.get("start_page", "items") === "panel" ? 3 : 0;
     Cloud.listeners.push(text => this.syncState(text));
     Store.listeners.push(what => { if (what === "sync") this.render(true); });
     this.render();

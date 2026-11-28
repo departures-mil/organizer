@@ -26,6 +26,11 @@ LOCALES = {
 
 # "Bu sürümde neler yeni" (güncellemeden sonraki ilk açılış; latest.json notları yoksa bunlar gösterilir)
 NEWS = {
+    "2.3.2": {
+        "tr": "- Telefonda program açılınca Ana sayfa atlanır, doğrudan Eşyalarım açılır (Ayarlar → Açılışta gösterilecek sayfa bölümünden değiştirilebilir). Kayıtlar korunur.",
+        "en": "- On the phone the app now opens straight to My items, skipping the Home page (can be changed in Settings → Page to show at start-up). Records are kept.",
+        "ar": "- على الهاتف يُفتح التطبيق الآن مباشرة على «أغراضي» دون الصفحة الرئيسية (يمكن تغيير ذلك من الإعدادات ← الصفحة المعروضة عند بدء التشغيل). تبقى السجلات محفوظة.",
+    },
     "2.3.1": {
         "tr": "- Telefonda «Güncelleme denetlenemedi / Failed to fetch» hatası düzeltildi: güncelleme denetimi artık telefonun kendisi tarafından yapılır. Bu sürümü telefona bir kez elle kurun (GitHub sürümler sayfasındaki APK); sonraki güncellemeler yine tek tuşla gelir. Kayıtlar korunur.",
         "en": "- Fixed «Could not check for updates / Failed to fetch» on phones: the update check is now done by the phone itself. Install this version on the phone once by hand (the APK on the GitHub releases page); later updates come with one tap again. Records are kept.",

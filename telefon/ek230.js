@@ -903,7 +903,7 @@ function prefsCard() {
   const dev = el("input.in", { value: Store.get("device_name", ""), placeholder: t("Telefon") });
   dev.onchange = () => Store.set("device_name", dev.value.trim());
   const start = el("select.in", null, [["panel", t("Ana sayfa")], ["items", t("Eşyalarım")]].map(([v, l]) => el("option", { value: v, text: l })));
-  start.value = Store.get("start_page", "panel");
+  start.value = Store.get("start_page", "items");
   start.onchange = () => Store.set("start_page", start.value);
   return el("div.card.section", null, [
     el("h3", { text: "⏳  " + t("Garanti / son kullanma hatırlatması:").replace(/:$/, "") }),
