@@ -2,11 +2,11 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QDateTime, QSize, Qt
-from PySide6.QtGui import QIcon, QKeySequence, QPixmap, QShortcut
+from PySide6.QtGui import QGuiApplication, QIcon, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QCompleter, QFrame, QDateTimeEdit, QDialog, QDialogButtonBox, QTabWidget,
                                QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
                                QLineEdit, QListView, QListWidget, QListWidgetItem, QPlainTextEdit,
-                               QPushButton, QSpinBox, QVBoxLayout, QWidget)
+                               QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget)
 
 from .common import PHOTO_EXTS, NewNodeDialog, TreeCombo, load_image, photo_filter, rounded
 from .db import CURRENCIES
@@ -138,18 +138,46 @@ class ItemDialog(QDialog):
         super().__init__(parent)
         self.db, self.thumbs, self.item = db, thumbs, item
         self.setWindowTitle(t("Eşyayı düzenle") if item else t("Yeni eşya"))
-        self.setMinimumSize(780, 900)
+        # 2.3.3: her şey tek ekrana sığsın — iki sütun, ekran boyuna göre pencere, Kaydet her zaman görünür (alt şerit)
+        self.setMinimumSize(760, 480)
         defaults = defaults or {}
 
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(24, 20, 24, 20)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(18, 12, 18, 12)
+        outer.setSpacing(8)
         title = QLabel(self.windowTitle())
         title.setObjectName("PageTitle")
-        lay.addWidget(title)
+        outer.addWidget(title)
 
+        body = QWidget()
+        cols = QHBoxLayout(body)
+        cols.setContentsMargins(0, 0, 4, 0)
+        cols.setSpacing(22)
+        left_w, right_w = QWidget(), QWidget()
+        cols.addWidget(left_w, 1)
+        cols.addWidget(right_w, 1)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setWidget(body)
+        outer.addWidget(scroll, 1)
+
+        llay = QVBoxLayout(left_w)
+        llay.setContentsMargins(0, 0, 0, 0)
         form = QFormLayout()
-        form.setVerticalSpacing(12)
+        llay.addLayout(form)
+        llay.addStretch(1)                 # alanlar yukarıda toplu dursun, araya boşluk girmesin
+        form.setVerticalSpacing(8)
         form.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        rlay = QVBoxLayout(right_w)
+        rlay.setContentsMargins(0, 0, 0, 0)
+        rlay.setSpacing(8)
+        sform = QFormLayout()
+        sform.setVerticalSpacing(8)
+        sform.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        sform.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
 
         self.name = QLineEdit()
         self.name.setPlaceholderText(t("Örn. 4x40 sunta vidası"))
@@ -189,7 +217,7 @@ class ItemDialog(QDialog):
         self.price.setRange(0, 1e12)
         self.price.setDecimals(2)
         self.price.setGroupSeparatorShown(True)
-        self.price.setSpecialValueText("Belirtilmedi")
+        self.price.setSpecialValueText(t("Belirtilmedi"))
         self.price.setMinimumWidth(180)
         self.currency = QComboBox()
         for code, sym, name in CURRENCIES:
@@ -208,7 +236,7 @@ class ItemDialog(QDialog):
         # ---- satın alındığı yer
         sep = QLabel(t("🏪  Satın alındığı yer"))
         sep.setObjectName("SectionTitle")
-        form.addRow(sep)
+        rlay.addWidget(sep)
         self.shops = db.known_shops()
         self.shop_name = QLineEdit()
         self.shop_name.setPlaceholderText(t("Örn. Yıldız Hırdavat"))
@@ -218,10 +246,10 @@ class ItemDialog(QDialog):
         comp.activated.connect(self._fill_shop)
         self.shop_name.setCompleter(comp)
         self.shop_name.editingFinished.connect(lambda: self._fill_shop(self.shop_name.text()))
-        form.addRow(t("Dükkan/Kişi Adı:"), self.shop_name)
+        sform.addRow(t("Dükkan/Kişi Adı:"), self.shop_name)
         self.shop_place = QLineEdit()
         self.shop_place.setPlaceholderText(t("Semt, çarşı, sokak ya da adres"))
-        form.addRow(t("Dükkan/Kişi Yeri:"), self.shop_place)
+        sform.addRow(t("Dükkan/Kişi Yeri:"), self.shop_place)
         phone_row = QHBoxLayout()
         self.shop_phone = QLineEdit()
         self.shop_phone.setLayoutDirection(Qt.LeftToRight)
@@ -229,10 +257,10 @@ class ItemDialog(QDialog):
         self.channels = ChannelPicker()
         phone_row.addWidget(self.shop_phone, 1)
         phone_row.addWidget(self.channels)
-        form.addRow(t("İletişim numarası:"), phone_row)
+        sform.addRow(t("İletişim numarası:"), phone_row)
         self.channel_status = QLabel()
         self.channel_status.setWordWrap(True)
-        form.addRow("", self.channel_status)
+        sform.addRow("", self.channel_status)
         self.channels.changed.connect(self._draw_status)
         self.shop_phone.textChanged.connect(self._draw_status)
 
@@ -252,12 +280,12 @@ class ItemDialog(QDialog):
 
         self.notes = QPlainTextEdit()
         self.notes.setPlaceholderText(t("Ölçü, marka, nereden alındığı gibi notlar…"))
-        self.notes.setFixedHeight(80)
+        self.notes.setFixedHeight(110)
         notes_row = QHBoxLayout()
         notes_row.addWidget(self.notes, 1)
         notes_row.addWidget(translate_button(self.notes, self), 0, Qt.AlignTop)
         form.addRow(t("Notlar:"), notes_row)
-        lay.addLayout(form)
+        rlay.addLayout(sform)
 
         self.photos = PhotoEditor(thumbs, title=False)
         self.receipts = PhotoEditor(thumbs, receipts=True, title=False)
@@ -274,8 +302,9 @@ class ItemDialog(QDialog):
         self.ai_msg.setWordWrap(True)
         ai_row.addWidget(self.ai_btn)
         ai_row.addWidget(self.ai_msg, 1)
-        lay.addLayout(ai_row)
-        lay.addWidget(self.ptabs, 1)
+        rlay.addLayout(ai_row)
+        self.ptabs.setMinimumHeight(220)
+        rlay.addWidget(self.ptabs, 1)
 
         buttons = QDialogButtonBox()
         save = buttons.addButton(t("Kaydet"), QDialogButtonBox.AcceptRole)
@@ -283,7 +312,14 @@ class ItemDialog(QDialog):
         buttons.addButton(t("Vazgeç"), QDialogButtonBox.RejectRole)
         buttons.accepted.connect(self._save)
         buttons.rejected.connect(self.reject)
-        lay.addWidget(buttons)
+        line = QFrame()
+        line.setFrameShape(QFrame.HLine)
+        line.setObjectName("Separator")
+        outer.addWidget(line)
+        outer.addWidget(buttons)           # kaydırma alanının DIŞINDA: hep görünür
+        QShortcut(QKeySequence("Ctrl+S"), self, activated=self._save)
+        save.setToolTip(t("Kaydet") + "  (Ctrl+S)")
+        self._fit_screen()
 
         default_currency = db.get_setting("default_currency", "TRY")
         if item:
@@ -321,6 +357,18 @@ class ItemDialog(QDialog):
         self.currency.currentIndexChanged.connect(lambda _: self.price_auto.setChecked(False))
         self._draw_status()
         self.name.setFocus()
+
+    def _fit_screen(self):
+        """Pencereyi ekranın kullanılabilir alanına sığdırır (görev çubuğu hariç)."""
+        scr = (self.parent().screen() if self.parent() is not None else None) or QGuiApplication.primaryScreen()
+        if scr is None:
+            self.resize(1180, 760)
+            return
+        g = scr.availableGeometry()
+        w = min(1240, max(760, int(g.width() * 0.9)))
+        h = min(820, max(480, int(g.height() * 0.9)))
+        self.resize(min(w, g.width()), min(h, g.height()))
+        self.move(g.x() + (g.width() - self.width()) // 2, g.y() + max(0, (g.height() - self.height()) // 2))
 
     def _fill_shop(self, name):
         """Bilinen bir dükkan seçilince boş olan yer / numara / uygulama alanlarını doldurur."""

@@ -252,7 +252,7 @@ class SettingsPage(QScrollArea):
         self.start = QComboBox()
         self.start.addItem(fci_t("org.panel"), "panel")
         self.start.addItem(t("Eşyalarım"), "items")
-        self.start.setCurrentIndex(max(0, self.start.findData(db.get_setting("start_page", "panel"))))
+        self.start.setCurrentIndex(max(0, self.start.findData(db.get_setting("start_page", "items"))))
         self.start.currentIndexChanged.connect(lambda _: db.set_setting("start_page", self.start.currentData()))
         self.start.setMaximumWidth(260)
         c.add(field(t("Açılışta gösterilecek sayfa:"), self.start))

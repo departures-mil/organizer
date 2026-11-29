@@ -151,7 +151,11 @@ class MainWindow(FcWindow):
         QShortcut(QKeySequence.Undo, self, activated=self._undo)
         QShortcut(QKeySequence.New, self, activated=self._new)
         QShortcut(QKeySequence.Print, self, activated=lambda: (self.show_page(0), self.items_page.open_report()))
-        self.shell.show_page("panel" if self.db.get_setting("start_page", "panel") == "panel" else "items")
+        # 2.3.3: açılışta doğrudan Eşyalarım (bir kerelik geçiş; Ayarlar'dan Ana sayfa yine seçilebilir)
+        if self.db.get_setting("start_items_v1", "") != "1":
+            self.db.set_setting("start_page", "items")
+            self.db.set_setting("start_items_v1", "1")
+        self.shell.show_page("panel" if self.db.get_setting("start_page", "items") == "panel" else "items")
 
     # ------------------------------------------------------------ sayfalar
     @property
