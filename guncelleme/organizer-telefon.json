@@ -1,10 +1,10 @@
 {
- "surum": "2.2.0",
- "notlar": "2.2.0: yeni kurulum gerekli — Organizer 2.2.0 — yeni görünüm ve kurulum",
- "boyut": 872428,
- "sha256": "b9e0b1df4b2edcf9c785c662ae2ea40310646b3ab3d1d1979bafaf947593272f",
- "imza": "P9NbmItRGxljb0NcBnuqq5FJd3zXGj3VRPdPPgcuedQbilPuODjqWhf8T0QmCg2zIsW3hSFu3vDmT/qNy3D4o+F3O+jSJt7qDvzVoaOqwNFLGFYkQga0L1PZaY7RIpYiUny6W4bWQKeR5I9Si9+XYa30V7VQdz481hDmG9dZe10y9LJOvsshnN3l5Bcl4uawVAK0GvHevSklAKV9cS1tRx8uzwG4KpXyvW8NR4+dXDauy3gfcYXg8NUAKFtHaRbMIj1+qVEcTLQBf/966FFTjTmia8trcNwhQFKbBuWUlcu1U9w5forul6N0BW00rGT8t/O1SuaU/K1P4Zj8AueX+Kfpa0D+MKWa4e0afrRnedjV93/v7dVRFG/x+MvSPPxn98GSYdCZbiVHkrQOhSBi7ZlQfcgwbdrQ8GTn4K1HiwBa2OTl3nalQ6t5A4TJEqrUDWUWoDOdV1sf/Sg3saohRpT49gDhEcWD/mVEHV5RL/8s3lpAlcBPGEatMvHx4Dk/",
- "yayin": "2026-11-24 10:13 UTC",
- "dosya": "organizer-telefon-apk-2.2.0.apk",
+ "surum": "2.3.4",
+ "notlar": "2.3.4: yeni kurulum gerekli — - Windows ve Android'de Güncelle düğmesine bir kez basmak yeterli: yeni sürüm denetlenir ve varsa indirme hemen başlar.",
+ "boyut": 913519,
+ "sha256": "ff2a7d866fd063b6e0bcfdbf9a11828993c2fd92abc0a15bf4dcfee1e0736142",
+ "imza": "k9ZAqkKBvi0SKu1f9iCfuH0CD69ONGgkQrxmTMWmxWwcBOtFQi8rmDKfEqqJSM/Ld7GqOVaoENiRIpzbV5+keeTw0/Njz9y6sKP+WPNvxHKoBZu3j5WUK8D3dlx+ddOfX6nA7ahowPocl1CCItsAmMMbET4PKX0eQkA/79nt9rnDXWaIyxRIANW9QrngYobu/DbahKim0UWWjKeFTN1G+s1nYZt98OH9raXKV1ZZFxlLkRxvoCimY8WmNAFNYLylG20WJG7HUq5J39Zpx7V9gqjjiWaELwsTkBwZaLPrYG/SFcivTFwRpoixdxJ9lY4u33psk5dsOeh+lsIJzsaWWojTlTTjU8BnyvqEhg6wvnwRoMVpEEZ6IX7AkbdnECLBjEsTqH8ZV+8lQ4ZUcyygIesJC8IP951NPbH77Ou9KXjd+qnvY9rniim/wka9u9r4qJLQi31oTwwwEeQpPpjgXH5f0E+1R4seXFo4dMDUT2+UeHTJMQLBNldnOhVSbMsU",
+ "yayin": "2026-12-10 21:50 UTC",
+ "dosya": "organizer-telefon-apk-2.3.4.apk",
  "kabuk": 4
 }

@@ -1,10 +1,10 @@
 {
- "surum": "2.2.0",
- "notlar": "2.2.0: yeni kurulum gerekli — Organizer 2.2.0 — yeni görünüm ve kurulum",
- "boyut": 231376,
- "sha256": "f9d9db25bea95b247cd0e7a22985f7e50ea044b5b822e2d4bb6cb103fd316960",
- "imza": "lOqmNxe1qyY5ENQcRDfTFbmc+ebAu0MjzZ8iTNPmUWdxyOb4m6usgq3C90A7LJB9GXZ5cgA5RIrh0UVSZJdwSotAx1o0PTtR6Mut0luZGyDBVOdSqfrp6iEslbN9IUUy+n1TmeT+5fQyqIKuSP8IfVmnNUQQtdDH8r3vrslfRNpcgOu1b0Cp7BBh6R/4vy1OYAUkfPxSzQxjb4H0EuuGQh/Om5C8SgShIfWrif3yQkCl/NjJnO8VlEtkCgBwcMso6itdIBg8/Eu1YhnIofRBcfh6e96+kIk40vdkN6FJ5PxRTU16Fyt4HTm6RZHmganRzplrrjNdgO1/q6UmfuLYTyPZUwGyHuS7m+RXyLMUglSvfc2f6vpw8thBZswtvEvvHLSGDbujH8+fOCT4b3C8kLkHE0bJRgc2EDx0k+gvHNw1/sZlJo72utK6phDf184OVGxHNjNmL1i3anDqSdowKyFOrLBADj9RyCgGlzT6G9tzBB042zFo1rBJ3MaRnQWp",
- "yayin": "2026-11-24 10:13 UTC",
- "dosya": "organizer-masaustu-2.2.0.zip",
+ "surum": "2.3.4",
+ "notlar": "2.3.4: yeni kurulum gerekli — - Windows ve Android'de Güncelle düğmesine bir kez basmak yeterli: yeni sürüm denetlenir ve varsa indirme hemen başlar.",
+ "boyut": 229989,
+ "sha256": "85af40dda99088ce28f0fbad37217187db843ef62733c735b439bf4904607884",
+ "imza": "q2Eu1LON8AMR68zh4knoQ52DsDXhqV5ag+G9XhV0sKSV81KAmJ16IdWpsWMv1bA9TqYxmRAq9ESJ2Hr4CXFpk0ryVgSMGknn6uMyDjZ2pBOa6QVof6Rc48ACSa0ihTH0bjdco6aAV3zLM07IdTw0bYlPlaobc0SiYDl1bYJE1CvPc2Nh7j0HnnMNrrZKjUmphYcDR3ldpQgKn2Lm33v1Yf9uQBo3fzVGrMucXcWQ+AXgnY6h/HDgO5ZB5lSFUXqu1kM6DfnUDUJk2x/Xv0+pcCwXRBhqiWICxs5fQbD77zz73OrPsI+UxfJ37SFlGvdkmZk5kvV8IpRf/6tWwoHwwu+2dE7ODLGSjV9qTqg5IO5omFN3BjukILm9tjmiisynELkZDsn2wYycTLDTs0VZDfZvKoLKyyQhyHxVEjmdwmrkDr+A4/X7m5zfycNrvsLMscBJxhrLxJDodqyz0sXW23vI65CvzzLjq1DMvM6rzSIqi8ZCAXSs6NS7ufzZp3bD",
+ "yayin": "2026-12-10 21:50 UTC",
+ "dosya": "organizer-masaustu-2.3.4.zip",
  "sistem": 1
 }
