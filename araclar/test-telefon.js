@@ -98,6 +98,32 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
   assert.ok(/Kışlık mont/.test(r.ask), 'Asistan: ' + r.ask);
   assert.strictEqual(r.restoreQty, 3); assert.ok(r.restoreKeeps, 'geri yükleme silmez'); assert.strictEqual(r.restoreLog, 'yedekten');
   assert.deepStrictEqual(errors, [], 'sayfa hataları');
+  const android = await browser.newPage({ viewport: { width: 412, height: 860 } });
+  await android.route(/github\.com|githubusercontent|firestore|googleapis|formsubmit/, route => route.fulfill({ status: 404 }));
+  await android.addInitScript(() => {
+    localStorage.setItem('fc.onboarding.done', 'true');
+    window.updateCalls = [];
+    window.AndroidBridge = {
+      httpGet(id, url) {
+        window.updateCalls.push(url);
+        const body = JSON.stringify({ schema: 1, app: 'organizer', version: '99.0.0', assets: {
+          android: { file: 'Organizer.apk', size: 10, sha256: 'a'.repeat(64) }
+        } });
+        setTimeout(() => window.__fcHttp(id, { status: 200, body }), 100);
+      },
+      apkUpdate(plan) {
+        window.updateCalls.push(JSON.parse(plan).full.url);
+        window.__fcApk({ type: 'done' });
+      }
+    };
+  });
+  await android.goto('http://127.0.0.1:' + srv.address().port + '/');
+  await android.locator('#tbHost .update-act').click();
+  await android.waitForFunction(() => FC.updater.state().status === 'done');
+  assert.deepStrictEqual(await android.evaluate(() => window.updateCalls), [
+    'https://github.com/departures-mil/organizer/releases/latest/download/latest.json',
+    'https://github.com/departures-mil/organizer/releases/download/v99.0.0/Organizer.apk'
+  ], 'Android ilk dokunuşta denetler ve indirmeyi başlatır');
   await browser.close(); srv.close();
   console.log('telefon testi: TAMAM');
 })().catch(e => { console.error(e); process.exit(1); });

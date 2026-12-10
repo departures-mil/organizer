@@ -1,6 +1,9 @@
 """Masaüstü kabuğu (offscreen Qt): fccore üst çubuk sırası, tam ekran açılış, ayarlar sırası, klasik şema, dil değişimi."""
 import json
 import os
+from hashlib import sha256
+from io import BytesIO
+from threading import Event
 
 import pytest
 from PySide6.QtCore import QTimer
@@ -75,3 +78,36 @@ def test_dil_degisimi_arapca(ctl):
     assert ctl.win.items_page is not None
     fci.set("tr")
     assert i18n.LANG == "tr"
+
+
+def test_guncelle_dugmesi_ilk_tikta_indirir(ctl, monkeypatch, tmp_path):
+    tb = ctl.win.tb
+    updater = tb.ctl.u
+    payload = b"Organizer update"
+    asset = {"file": "Organizer.zip", "size": len(payload), "sha256": sha256(payload).hexdigest()}
+    manifest = {"schema": 1, "app": "organizer", "version": "99.0.0", "assets": {"win-app": asset}}
+    requests = []
+    installed = Event()
+    result = []
+
+    def open_url(url):
+        requests.append(url)
+        return BytesIO(json.dumps(manifest).encode() if url.endswith("/latest.json") else payload)
+
+    def install(plan, path, channel):
+        with open(path, "rb") as package:
+            result.append((plan["version"], channel, package.read(), updater._deferred))
+        installed.set()
+
+    monkeypatch.setattr(updater, "opener", open_url)
+    monkeypatch.setattr(updater, "staging", str(tmp_path))
+    monkeypatch.setattr(updater, "_can", True)
+    monkeypatch.setattr(updater, "_install", install)
+
+    tb.upd_btn.click()
+    assert installed.wait(3)
+    assert requests == [
+        "https://github.com/departures-mil/organizer/releases/latest/download/latest.json",
+        "https://github.com/departures-mil/organizer/releases/download/v99.0.0/Organizer.zip",
+    ]
+    assert result == [("99.0.0", "win-app", payload, False)]

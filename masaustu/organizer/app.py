@@ -26,6 +26,11 @@ LOCALES = {
 
 # "Bu sürümde neler yeni" (güncellemeden sonraki ilk açılış; latest.json notları yoksa bunlar gösterilir)
 NEWS = {
+    "2.3.4": {
+        "tr": "- Windows ve Android'de Güncelle düğmesine bir kez basmak yeterli: yeni sürüm denetlenir ve varsa indirme hemen başlar.",
+        "en": "- One press of Update on Windows or Android checks for a new version and starts downloading it when available.",
+        "ar": "- تكفي ضغطة واحدة على زر «تحديث» في ويندوز وأندرويد للتحقق من وجود إصدار جديد وبدء تنزيله عند توفره.",
+    },
     "2.3.3": {
         "tr": "- Eşya düzenleme penceresi tek ekrana sığar: alanlar iki sütunda, pencere ekran boyuna göre açılır, Kaydet / Vazgeç düğmeleri her zaman altta görünür (Ctrl+S ile de kaydedilir).\n- Masaüstünde program açılınca doğrudan Eşyalarım açılır (Ayarlar → Açılışta gösterilecek sayfa bölümünden değiştirilebilir). Kayıtlar korunur.",
         "en": "- The item edit window now fits on one screen: fields in two columns, the window sizes itself to the screen, and the Save / Cancel buttons are always visible at the bottom (Ctrl+S also saves).\n- On the desktop the app now opens straight to My items (can be changed in Settings → Page to show at start-up). Records are kept.",

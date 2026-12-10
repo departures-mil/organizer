@@ -696,7 +696,7 @@
   'use strict';
   var FC = g.FC = g.FC || {};
   var OWNER = 'departures-mil';
-  var cfg = {}, timer = null, subs = [], running = false;
+  var cfg = {}, timer = null, subs = [], running = false, checking = null;
   var state = { status: 'idle', current: '', plan: null, progress: null, mode: null, error: null, checkedAt: null };
 
   /* ---------- saf yardımcılar (test edilir) ---------- */
@@ -777,11 +777,20 @@
   /** Denetle. {silent:true} arka plan denetimi: hata kullanıcıya gösterilmez. */
   async function check(o) {
     o = o || {};
-    if (running || state.status === 'checking') return state.plan;
+    if (running) return state.plan;
     if (!cfg.repo && !cfg.manifestUrl) return null;
-    if (!online()) { if (!o.silent) set({ error: 'OFFLINE' }); return state.plan; }
+    if (checking) {
+      if (!o.silent) set({ status: 'checking', error: null });
+      return checking;
+    }
+    if (!online()) { if (!o.silent) set({ status: 'error', error: 'OFFLINE' }); return null; }
+    checking = checkManifest(o.silent).finally(function () { checking = null; });
+    return checking;
+  }
+
+  async function checkManifest(silent) {
     var prev = state.status;
-    if (!o.silent) set({ status: 'checking', error: null });
+    if (!silent) set({ status: 'checking', error: null });
     try {
       var man = await loadManifest(), op = opts();
       var p = man ? plan(man, op) : null;
@@ -789,7 +798,7 @@
       set({ status: p ? 'available' : 'none', plan: p, current: op.version, checkedAt: new Date().toISOString(), error: null });
       return p;
     } catch (e) {
-      set({ status: o.silent ? (prev === 'checking' ? 'idle' : prev) : 'error', error: e.code || e.message || 'ERR' });
+      set({ status: silent && state.status !== 'checking' ? prev : 'error', error: e.code || e.message || 'ERR' });
       return null;
     } finally { if (state.status === 'checking') set({ status: 'idle' }); }
   }
@@ -804,8 +813,8 @@
   /** Tek tuş: her şeyi yapar. Yama yolunda herhangi bir hata → tam dosya. */
   async function run() {
     if (running) return;
-    var p = state.plan || (await check());
-    if (!p) return;
+    var p = state.status === 'available' ? state.plan : await check();
+    if (!p || running) return;
     var h = host();
     if (!h.can || !h.can.update) {
       set({ status: 'available' });
@@ -2239,7 +2248,7 @@
       function drawUpdate() {
         var s = us.status, p = us.plan;
         ub.className = 'btn small top-act update-act' + (s === 'available' ? ' avail' : '') + (busy(s) || s === 'checking' ? ' busy' : '');
-        ub.disabled = busy(s);
+        ub.disabled = busy(s) || s === 'checking';
         ub.innerHTML = icon(s === 'checking' ? 'sync' : 'download', s === 'checking' ? 'fc-spin' : '') + '<span class="top-act-label">' + ui.esc(T('fc.update')) + '</span>' + (s === 'available' ? '<span class="update-dot"></span>' : '');
         var tip = s === 'available' && p ? T('fc.update.avail', { v: p.version }) : s === 'none' ? T('fc.update.none', { v: us.current }) : T('fc.update.check');
         ub.title = tip; ub.setAttribute('aria-label', tip);
@@ -2262,15 +2271,18 @@
             pbox.el.querySelector('.update-detail').textContent = T('fc.update.press') + ' · ' + FC.progress.mb(p.size) + (p.mode === 'patch' ? ' · ' + T('fc.update.patchMode') : '');
             floatBtns.appendChild(el('button.btn.small.primary', { type: 'button', html: icon('download') + ui.esc(T('fc.update')), onclick: function () { FC.updater.run().catch(function () {}); } }));
           } else if (s === 'none') { pbox.busy(T('fc.update.none', { v: us.current })); pbox.el.querySelector('.update-bar').hidden = true; }
-          else if (s === 'error' || us.error) { pbox.busy(FC.updater.errorText(us.error)); pbox.el.querySelector('.update-bar').hidden = true; floatBtns.appendChild(el('button.btn.small', { type: 'button', text: T('fc.retry'), onclick: function () { FC.updater.check(); } })); }
+          else if (s === 'error' || us.error) { pbox.busy(FC.updater.errorText(us.error)); pbox.el.querySelector('.update-bar').hidden = true; floatBtns.appendChild(el('button.btn.small', { type: 'button', text: T('fc.retry'), onclick: runUpdate })); }
           if (s !== 'checking' && s !== 'available') { clearTimeout(hideT); hideT = setTimeout(function () { showResult = false; float.hidden = true; }, 5000); }
         } else float.hidden = true;
         var bb = pbox.el.querySelector('.update-bar'); if (bb && (busy(s) || s === 'checking')) bb.hidden = false;
       }
-      ub.addEventListener('click', function () {
-        if (us.status === 'available') { showResult = false; FC.updater.run().catch(function () { showResult = true; drawUpdate(); }); }
-        else { showResult = true; FC.updater.check(); drawUpdate(); }
-      });
+      function runUpdate() {
+        clearTimeout(hideT);
+        showResult = true;
+        FC.updater.run().catch(function () { showResult = true; drawUpdate(); });
+        drawUpdate();
+      }
+      ub.addEventListener('click', runUpdate);
       g.document.addEventListener('mousedown', function (e) { if (showResult && !wrap.contains(e.target)) { showResult = false; drawUpdate(); } });
       FC.updater.subscribe(function (s) { us = s; drawUpdate(); });
       redraws.push(drawUpdate);

@@ -146,6 +146,26 @@ jobs:
           mkdir release && cp "$RUNNER_TEMP"/apk/Organizer-*.apk release/ && rm -f release/*imzasiz*
           ls -la release && sha256sum release/*
           echo "apk=true" >> "$GITHUB_OUTPUT"
+      - name: Önceki sürümle APK kimliğini ve imzasını karşılaştır
+        if: steps.apk.outputs.apk == 'true' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern 'Organizer-*-android.apk' --dir "$RUNNER_TEMP/previous-apk"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          signer() {
+            "$tools/apksigner" verify --print-certs "$1" | grep 'certificate SHA-256 digest:'
+          }
+          old_signer="$(signer "$RUNNER_TEMP"/previous-apk/*.apk)"
+          new_signer="$(signer release/*.apk)"
+          test "$old_signer" = "$new_signer"
+          "$tools/aapt" dump badging release/*.apk | sed -n '1p' | grep -F "package: name='com.organizer.app'"
+      - name: İmzalı Android paketi yayın için gerekli
+        if: steps.apk.outputs.apk != 'true' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+        run: |
+          echo "::error::Windows ve Android birlikte yayınlanır. İmzalı Android paketi eksik."
+          exit 1
       - name: Anahtar yok → Android atlandı
         if: env.HAS_KEY != 'true'
         run: echo "::warning::ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASS secret'ları yok — APK derlenmedi, android kanalı bu sürümde yok."

@@ -363,13 +363,9 @@ class TopBar(QFrame):
         return s in ('downloading', 'verifying', 'installing', 'restarting')
 
     def _upd_click(self):
-        st = self.ctl.state
-        if st['status'] in ('available', 'ready'):
-            self.show_result = False
-            self.ctl.run()
-        else:
-            self.show_result = True
-            self.ctl.check()
+        self._hide_t.stop()
+        self.show_result = True
+        self.ctl.run()
         self._draw_update()
 
     def _auto_hide(self):
@@ -383,7 +379,7 @@ class TopBar(QFrame):
         bg = bool(us.get('bg')) and not self.show_result and (self._busy(s) or s == 'queued')   # arka plan indirmesi: rahatsız etme
         av = s in ('available', 'ready')
         cls(b, 'btn small top-act update-act' + (' avail' if av else '') + (' busy' if (self._busy(s) and not bg) or s == 'checking' else ''))
-        b.setEnabled(not self._busy(s) or bool(us.get('bg')))
+        b.setEnabled(s != 'checking' and (not self._busy(s) or bool(us.get('bg'))))
         b.setText(t('fc.update'))
         icons.set_icon(b, 'sync' if s == 'checking' else 'download', 'accent' if av else 'text', 14)
         tip = t('fc.update.ready', {'v': p['version']}) if s == 'ready' and p else t('fc.update.avail', {'v': p['version']}) if s == 'available' and p else t('fc.update.none', {'v': us.get('current')}) if s == 'none' else t('fc.update.check')
@@ -417,6 +413,7 @@ class TopBar(QFrame):
             show = True
             from .progress import mb
             if s == 'checking':
+                self._hide_t.stop()
                 box.busy(t('fc.update.checking'))
             elif s == 'available' and p:
                 box.busy(t('fc.update.avail', {'v': p['version']}))
@@ -430,7 +427,7 @@ class TopBar(QFrame):
             elif s == 'error' or us.get('error'):
                 box.busy(self.ctl.error_text(us.get('error')))
                 box.bar.hide()
-                fl.add_button(button(t('fc.retry'), 'btn small', slot=lambda: self.ctl.check()))
+                fl.add_button(button(t('fc.retry'), 'btn small', slot=self._upd_click))
             if s not in ('checking', 'available'):
                 self._hide_t.start(5000)
         fl.setVisible(show)

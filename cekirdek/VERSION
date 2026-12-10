@@ -12,3 +12,5 @@ Yerel düzeltmeler (çekirdeğe önerildi):
 - organizer kendi Asistan Agent bağlantısını kullanır (organizer/ajan.py): fccore.init(agent=False).
 
 Yerel düzeltme (2026-11-25): contact — kişisel e-posta yedeği (FormSubmit) kaldırıldı; ortak-cekirdek c3ccfb6 ile aynı.
+
+Yerel düzeltme (2.3.4): Windows ve Android üst çubuğundaki Güncelle, denetimden sonra indirmeyi başlatır.

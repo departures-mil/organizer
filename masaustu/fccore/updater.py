@@ -194,7 +194,6 @@ class Updater:
                       'error': None, 'checkedAt': None, 'fallback': False, 'patchError': None}
         self._subs = []
         self._lock = threading.Lock()
-        self._running = False
         self._timer = None
         # Otomatik güncelleme: yeni sürüm bulununca sorulmadan arka planda indirilir/hazırlanır (status 'ready');
         # program kapanınca (apply_pending) pencere açmadan kurulur. Güncelle düğmesi → hemen kur + yeniden aç.
@@ -289,11 +288,12 @@ class Updater:
 
     # -------- denetle
     def check(self, silent=False):
-        if self._running or self.state['status'] in ('checking', 'queued', 'ready'):
-            return self.state['plan']
-        return self._check(silent)
+        with self._lock:
+            if self.state['status'] in ('queued', 'ready', 'restarting'):
+                return self.state['plan']
+            return self._check(silent, prepare=True)
 
-    def _check(self, silent=False):
+    def _check(self, silent=False, prepare=False):
         if not self.cfg['repo'] and not self.cfg['manifestUrl']:
             return None
         prev = self.state['status']
@@ -304,7 +304,7 @@ class Updater:
             p = plan(man, self.cfg) if man else None
             if p:
                 storage.set('whatsnew.pending', {'version': p['version'], 'notes': p['notes']})
-            bg = bool(p) and self.auto_install and self.can_update() and self._pending is None
+            bg = prepare and bool(p) and self.auto_install and self.can_update() and self._pending is None
             self._set(status=('queued' if bg else 'available') if p else 'none', plan=p, current=self.cfg['version'],
                       checkedAt=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), error=None)
             if bg:
@@ -331,16 +331,19 @@ class Updater:
 
     # -------- otomatik (arka plan)
     def _background(self):
-        self._set(bg=True)
-        try:
-            self.run(deferred=True)
-            if self._pending is not None:
-                self._set(status='ready', progress=None)
-        except Exception:
-            self._pending = None
-            self._set(status='available', error=None)
-        finally:
-            self._set(bg=False)
+        with self._lock:
+            if self.state['status'] != 'queued':
+                return
+            self._set(bg=True)
+            try:
+                self._run(deferred=True)
+                if self._pending is not None:
+                    self._set(status='ready', progress=None)
+            except Exception:
+                self._pending = None
+                self._set(status='available', error=None)
+            finally:
+                self._set(bg=False)
 
     def apply_pending(self, relaunch=False):
         """Hazırlanmış güncellemeyi kurar (yardımcı betik program kapanınca çalışır). Program kapanırken (aboutToQuit) çağrılır;
@@ -355,18 +358,20 @@ class Updater:
     def run(self, deferred=False):
         """İndir → doğrula → kur. Döner 'patch' | 'full' | 'setup' | 'browser' | None. Hata → UpdateError.
         deferred=True → yalnız hazırla (program kapanınca apply_pending kurar). Hazır güncelleme varsa run() onu hemen kurar."""
-        if not deferred and self._pending is not None:
-            self._set(status='restarting')
-            self.apply_pending(relaunch=True)
-            self._quit()
-            return 'staged'
         with self._lock:
-            if self._running:
-                return None
-            self._running = True
+            return self._run(deferred)
+
+    def _run(self, deferred):
+        if self.state['status'] == 'restarting':
+            return None
         self._deferred = deferred
         try:
-            p = self.state['plan'] or self._check()
+            if not deferred and self._pending is not None:
+                self._set(status='restarting')
+                self.apply_pending(relaunch=True)
+                self._quit()
+                return 'staged'
+            p = self.state['plan'] if self.state['status'] in ('available', 'queued') else self._check()
             if not p:
                 return None
             if not self.can_update():
@@ -405,8 +410,6 @@ class Updater:
             code = getattr(e, 'code', None) or type(e).__name__
             self._set(status='error', error=code)
             raise
-        finally:
-            self._running = False
 
     # -------- yama
     def _patch(self, p):
