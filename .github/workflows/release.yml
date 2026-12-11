@@ -198,6 +198,8 @@ jobs:
       file_prefix: Organizer
       release_title: Organizer v${{ needs.build-win.outputs.version }}
       min_version: 2.2.2
+      # Qt paketleri değiştiğinde bile doğrulanmış FCD1 yaması yaklaşık %75 olabilir.
+      max_patch_ratio: '0.80'
       files: ${{ needs.build-android.outputs.files }}
       notes_json: release-notes.json
       core_ref: main

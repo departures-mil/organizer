@@ -26,6 +26,11 @@ LOCALES = {
 
 # "Bu sürümde neler yeni" (güncellemeden sonraki ilk açılış; latest.json notları yoksa bunlar gösterilir)
 NEWS = {
+    "2.3.5": {
+        "tr": "- Windows güncellemelerinde uyumlu bir yama varsa yalnızca değişen kısımlar indirilir.",
+        "en": "- Windows updates download only the changed parts when a compatible patch is available.",
+        "ar": "- تُنزّل تحديثات ويندوز الأجزاء المتغيّرة فقط عند توفر رقعة متوافقة.",
+    },
     "2.3.4": {
         "tr": "- Windows ve Android'de Güncelle düğmesine bir kez basmak yeterli: yeni sürüm denetlenir ve varsa indirme hemen başlar.",
         "en": "- One press of Update on Windows or Android checks for a new version and starts downloading it when available.",
