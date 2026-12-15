@@ -26,6 +26,7 @@ LOCALES = {
 
 # "Bu sürümde neler yeni" (güncellemeden sonraki ilk açılış; latest.json notları yoksa bunlar gösterilir)
 NEWS = {
+    '2.3.6': {'tr': 'Windows uygulamasında Ctrl+F ile ekrandaki kelimeleri arayabilirsiniz.', 'en': 'Use Ctrl+F to find words on the current screen in the Windows app.', 'ar': 'يمكنك البحث عن الكلمات في الشاشة الحالية لتطبيق ويندوز باستخدام Ctrl+F.'},
     "2.3.5": {
         "tr": "- Windows güncellemelerinde uyumlu bir yama varsa yalnızca değişen kısımlar indirilir.",
         "en": "- Windows updates download only the changed parts when a compatible patch is available.",

@@ -225,7 +225,7 @@ class Columns(QWidget):
 
     def eventFilter(self, o, e):
         if e.type() in (QEvent.LayoutRequest, QEvent.Show, QEvent.Hide):
-            QTimer.singleShot(0, self.relayout)
+            QTimer.singleShot(0, self, self.relayout)
         return False
 
     def _ncols(self, width):

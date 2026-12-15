@@ -147,7 +147,8 @@ class MainWindow(FcWindow):
             self._lan_state()
 
         QShortcut(QKeySequence(Qt.Key_F11), self, activated=self.toggle_fullscreen)
-        QShortcut(QKeySequence.Find, self, activated=self._focus_search)
+        from .page_find import install_find
+        self.find_panel = install_find(self, fci.lang, self._focus_search)
         QShortcut(QKeySequence.Undo, self, activated=self._undo)
         QShortcut(QKeySequence.New, self, activated=self._new)
         QShortcut(QKeySequence.Print, self, activated=lambda: (self.show_page(0), self.items_page.open_report()))
@@ -239,9 +240,11 @@ class MainWindow(FcWindow):
 
     def _focus_search(self):
         page = self.current_page()
-        if hasattr(page, "search"):
+        if hasattr(page, "search") and page.search.isVisible() and page.search.isEnabled():
             page.search.setFocus()
             page.search.selectAll()
+            return True
+        return False
 
     def _undo(self):
         p = self.current_page()
