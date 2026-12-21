@@ -2,7 +2,7 @@
  * tarih, not), sınıflandırma ağaçları, arama, sıralama, toplu taşıma/silme, ustalar ve dükkanlar, ayarlar, yedek, bulut. */
 "use strict";
 
-const APP_VERSION = "2.3.6";   // semver (2.2.0'dan beri ekranda da aynı); eski 2.1.0.x güncelleyicileri bunu "daha yeni" görür
+const APP_VERSION = "2.3.8";   // semver (2.2.0'dan beri ekranda da aynı); eski 2.1.0.x güncelleyicileri bunu "daha yeni" görür
 function goster(v) {
   const p = String(v === undefined ? APP_VERSION : (v || "")).trim().split(".").filter(x => x !== "");
   if (!p.length) return "";
@@ -247,6 +247,66 @@ const PhotoInput = {
   pick(cb) { this.cb = cb; $("#galInput").click(); },
 };
 
+const boxQrPrefix = "organizer:location:";
+function showBoxLabel(node) {
+  const code = boxQrPrefix + node.uid;
+  const qr = qrcode(0, "M");
+  qr.addData(code);
+  qr.make();
+  const image = el("div", { style: { textAlign: "center" } });
+  image.innerHTML = qr.createImgTag(5, 20, t("Kutu QR etiketi"));
+  sheet(node.path, () => el("div.card", null, [
+    image,
+    el("button.btn.block", { text: t("Kutu kodunu kopyala"), onclick: () => copyText(code) }),
+  ]));
+}
+
+function openBoxCode(code) {
+  const uid = code.startsWith(boxQrPrefix) ? code.slice(boxQrPrefix.length) : "";
+  const path = Store.treePaths("locations").get(uid);
+  if (!path) { toast(t("Bu QR koduyla eşleşen bir yer bulunamadı.")); return; }
+  menu(path, [
+    [t("Kutudaki eşyaları göster"), () => {
+      Object.assign(ItemsPage, { loc: uid, cat: null, search: "", onlyAuto: false, onlyLoan: false, adv: {} });
+      App.tab = 0;
+      App.render();
+    }],
+    [t("Bu kutuya eşya ekle"), () => itemForm(null, null, { location: uid })],
+  ]);
+}
+
+async function decodeBoxPhoto(files) {
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(files[0]);
+    const scale = Math.min(1, 1500 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const image = context.getImageData(0, 0, canvas.width, canvas.height);
+    const result = jsQR(image.data, image.width, image.height);
+    if (result) openBoxCode(result.data.trim());
+    else toast(t("Fotoğrafta QR kodu okunamadı."));
+  } catch {
+    toast(t("Fotoğrafta QR kodu okunamadı."));
+  } finally {
+    if (bitmap) bitmap.close();
+  }
+}
+
+function scanBox() {
+  menu(t("Kutu QR etiketi"), [
+    [t("📷  Fotoğraf çek"), () => PhotoInput.take(decodeBoxPhoto)],
+    [t("🖼  Galeriden seç"), () => PhotoInput.pick(decodeBoxPhoto)],
+    [t("Kutu kodunu gir"), async () => {
+      const code = await ask(t("Kutu kodunu gir"), { input: true, placeholder: boxQrPrefix });
+      if (code) openBoxCode(code);
+    }],
+  ]);
+}
+
 // ====================================================================== eşyalar
 const SORTS = [["En yeni eklenen", "created_desc"], ["En eski eklenen", "created_asc"], ["Ada göre (A → Z)", "name_asc"],
   ["Ada göre (Z → A)", "name_desc"], ["Kategoriye göre (A → Z)", "category_asc"], ["Kategoriye göre (Z → A)", "category_desc"],
@@ -309,6 +369,7 @@ const ItemsPage = {
     root.append(el("div.chips", null, [
       el("button.chip" + (this.cat !== null ? ".on" : ""), { text: label("categories", this.cat), onclick: () => this.pickFilter("categories") }),
       el("button.chip" + (this.loc !== null ? ".on" : ""), { text: label("locations", this.loc), onclick: () => this.pickFilter("locations") }),
+      el("button.chip", { text: t("Kutu QR okut"), onclick: scanBox }),
       el("button.chip", { text: "⇅  " + sortLabel, onclick: () => menu(t("Sırala:"), SORTS.map(([l, k]) => [(k === this.sort ? "✓  " : "") + t(l), () => setSort(k)])) }),
       el("button.chip" + (filterCount(this.adv) ? ".on" : ""), { text: filterCount(this.adv) ? t("⚙  Filtre ({n}) ▾", { n: filterCount(this.adv) }) : t("⚙  Filtre ▾"),
         onclick: () => filterMenu() }),
@@ -1114,6 +1175,7 @@ function treeEditor(table) {
       box.append(el("button.btn.primary.block", { text: t("＋ Ekle"), onclick: async () => { if (await newNodeDialog(table, "")) draw(); } }));
     };
     const actions = n => menu(n.path, [
+      table === "locations" ? [t("Kutu QR etiketi"), () => showBoxLabel(n)] : null,
       [t("＋ Alt öğe ekle"), async () => { if (await newNodeDialog(table, n.uid)) draw(); }],
       [t("✎ Yeniden adlandır"), async () => {
         const v = await ask(t("Yeni ad:"), { input: true, value: n.name, yes: t("Kaydet") });
@@ -1241,6 +1303,14 @@ const SettingsPage = {
     const lanDraw = () => {
       lanStatus.textContent = Lan.status();
       lanBtns.innerHTML = "";
+      const help = document.createElement("div"); help.innerHTML = `<details><summary>Kendi sunucumla nasıl eşleştiririm?</summary><p>Windows uygulaması kayıtlarını kendi bilgisayarında tutar. Telefon, başka bir ağdayken kişisel WireGuard sunucun üzerinden bu bilgisayara bağlanır. İki cihazda aynı uygulamayı aç. Bu bağlantı için bir Falcon bulut hesabı gerekmez.</p>
+<details open><summary>1 · Sunucuyu hazırla</summary><p>Kendi yönettiğin, internetten erişilebilen bir Linux sunucu seç. Evde sunucu kullanıyorsan modeminde WireGuard için seçtiğin UDP portunu o sunucuya yönlendir. Operatörün gelen bağlantıya izin vermiyorsa genel IP adresi olan kendi sunucunu kullan. Uygulamanın eşitleme portunu internete açma.</p><p>Sunucuda PiVPN kurulumunu başlat, WireGuard seç, cihazların ulaşabildiği sunucu adresini ve UDP portunu gir. Kurulumun sonunda bunları kontrol et. <a href="https://docs.pivpn.io/install/">PiVPN kurulum adımları</a></p></details>
+<details><summary>2 · Her cihaz için ayrı profil oluştur</summary><p>Sunucuda <code>pivpn add</code> çalıştırıp ilk profile <b>bilgisayar</b> adını ver. Komutu tekrarla ve ikinci profile <b>telefon</b> adını ver. Windows ve Android için WireGuard uygulamasını kur. <a href="https://www.wireguard.com/install/">WireGuard indirmeleri</a></p></details>
+<details><summary>3 · Cihazları özel ağa bağla</summary><ol><li>Bilgisayar profilinin .conf dosyasını güvenli biçimde Windows’a aktar. WireGuard’da dosyadan tünel içe aktarmayı seç ve tüneli etkinleştir.</li><li>Sunucuda <code>pivpn -qr</code> çalıştır ve telefon profilini seç. Android’de WireGuard’ın + düğmesinden QR kodunu tara ve tüneli aç. Bu kod telefona özel erişim anahtarı içerir.</li><li>Sunucuda <code>pivpn -c</code> ile her iki cihazın bağlantısını kontrol et. Her profil karşı cihazın tünel IP adresine trafik yönlendirmeli ve sunucu iki eş arasındaki yönlendirmeye izin vermeli. Windows güvenlik duvarında uygulama portuna yalnız kendi telefonunun tünel IP adresinden erişim ver.</li></ol><a href="https://docs.pivpn.io/wireguard/">Profil ve bağlantı yardımı</a></details>
+<details><summary>4 · Uygulamadaki kayıtları eşleştir</summary><p>Kişisel sunucu yolunu kullanmak istiyorsan önce uygulamada etkin bir bulut eşleşmesi varsa bağlantısını kaldır. Windows uygulamasında Wi-Fi eşitlemesini aç. Android’de aynı uygulamanın eşleştirme ekranından Windows’un gösterdiği uygulama QR kodunu tara. Uygulama elle bağlantı sunuyorsa Windows’un WireGuard IPv4 adresini, uygulamanın gösterdiği portu ve eşleşme kodunu gir. Her uygulama için bu adımı tekrarla.</p><p>“Canlı eşitleme” seçeneği olan sürümlerde telefonda bu seçeneği aç. Bilgisayarı ve uygulamayı açık tut.</p></details>
+<details><summary>5 · Farklı ağda tek kelimeyle dene</summary><ol><li>Telefonda Wi-Fi’yi kapat. Mobil veri ve WireGuard açık kalsın.</li><li>Windows’ta deneme kaydı ekle. Telefonda eşitlemeye dokunmadan kaydın görünmesini bekle.</li><li>Tek bir kelimeyi değiştir ve kaydet. Telefonda aynı kaydın yeni metnini kontrol et.</li><li>Telefonda kaydı sil. Windows’ta uygulamanın silme veya arşivleme sonucunu kontrol et.</li></ol><p>Bağlantı kesildiyse iki tüneli ve uygulamaları yeniden aç. QR ile bulunamayan bilgisayarı tünel IP adresiyle ekle. Telefonu kaybedersen sunucuda <code>pivpn remove</code> ile telefon profilini kaldır ve uygulamada eşleşme anahtarını yenile.</p></details></details>`;
+      const live = el("button.btn.block", {text: "Canlı eşitleme · " + (localStorage.getItem("personal-live")==="off" ? "Kapalı" : "Açık"), onclick:()=>{localStorage.setItem("personal-live", localStorage.getItem("personal-live")==="off" ? "on" : "off"); lanDraw();}});
+      lanBtns.append(help,live);
       if (!Lan.available()) {
         lanBtns.append(el("div.hint", { text: t("Bu özellik için uygulamanın yeni sürümü gerekir. Üstteki güncelleme düğmesine dokunun.") }));
         return;

@@ -173,7 +173,7 @@ def app_dir():
 class Updater:
     def __init__(self, repo=None, app=None, version='0.0.0', owner=None, channel='win-app', setup_channel='win-setup',
                  manifest_url=None, opener=None, app_dir=None, exe=None, staging=None, can_update=None, keep_base=True,
-                 on_quit=None, open_url=None, spawn=None, setup_args='nsis', setup_relaunch=None, auto_install=True):
+                 on_quit=None, open_url=None, spawn=None, setup_args='nsis', setup_relaunch=None, auto_install=False):
         self.cfg = {'repo': repo, 'owner': owner, 'app': app or repo, 'version': norm_ver(version), 'channel': channel,
                     'setupChannel': setup_channel, 'manifestUrl': manifest_url}
         self.opener = opener or default_open

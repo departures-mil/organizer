@@ -894,6 +894,48 @@ class Database:
         with self.track([item_id], ""):
             return self._change_quantity(item_id, delta)
 
+    def merge_duplicate_items(self, target_id, source_id):
+        """Keep the chosen record, copy its duplicate's attachments, and archive the duplicate."""
+        if target_id == source_id:
+            return False
+        copies = []
+        committed = False
+        try:
+            with self.track([target_id, source_id]):
+                with self.conn:
+                    self.conn.execute("BEGIN IMMEDIATE")
+                    target = self.get_item(target_id)
+                    source = self.get_item(source_id)
+                    if not target or not source or target["trashed_at"] or source["trashed_at"]:
+                        return False
+                    comparable = ("category_id", "location_id", "price", "currency", "warranty_until", "expires_on") + SHOP_FIELDS
+                    if (norm(target["name"]) != norm(source["name"]) or target["loan_to"] or source["loan_to"]
+                            or any(target.get(key) != source.get(key) for key in comparable)):
+                        return False
+                    for filename in self.item_photos(source_id):
+                        original = self.photos_dir / filename
+                        if Path(filename).name != filename or not original.is_file():
+                            return False
+                        prefix = RECEIPT_PREFIX if is_receipt(filename) else ""
+                        copy = self.photos_dir / f"{prefix}{uuid.uuid4().hex}{original.suffix}"
+                        copies.append(copy)
+                        shutil.copyfile(original, copy)
+                    offset = len(self.item_photos(target_id))
+                    self.conn.executemany("INSERT INTO item_photos(item_id,filename,sort) VALUES(?,?,?)",
+                                          [(target_id, copy.name, offset + i) for i, copy in enumerate(copies)])
+                    notes = "\n\n".join(dict.fromkeys(note for note in (target["notes"], source["notes"]) if note))
+                    ts = now_utc()
+                    self.conn.execute("UPDATE items SET quantity=quantity+?, notes=?, to_buy=MAX(to_buy,?), "
+                                      "min_qty=MAX(min_qty,?), updated_at=?, mtime=?, dirty=1 WHERE id=?",
+                                      (source["quantity"], notes, source["to_buy"], source["min_qty"], now_str(), ts, target_id))
+                    self.conn.execute("UPDATE items SET trashed_at=?, mtime=?, dirty=1 WHERE id=?", (ts, ts, source_id))
+                committed = True
+        finally:
+            if not committed:
+                for copy in copies:
+                    copy.unlink(missing_ok=True)
+        return True
+
     def _change_quantity(self, item_id, delta):
         with self.conn:
             self.conn.execute(

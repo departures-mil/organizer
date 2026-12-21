@@ -132,7 +132,7 @@
       'fc.ob.aiTitle': 'Yapay zeka anahtarı (isteğe bağlı)', 'fc.ob.aiDesc': 'Yapay zeka özellikleri için kendi anahtarınızı ekleyin. Anahtar yalnızca bu cihazda saklanır ve yalnızca seçtiğiniz sağlayıcıya gönderilir.', 'fc.ob.aiProvider': 'Sağlayıcı', 'fc.ob.aiKey': 'API anahtarı', 'fc.ob.aiGet': 'Anahtarı buradan alın', 'fc.ob.aiOk': 'Anahtar çalışıyor.', 'fc.ob.aiBad': 'Anahtar reddedildi; doğru kopyaladığınızdan emin olun.', 'fc.ob.aiUnk': 'Anahtar denetlenemedi; yine de kaydedildi.',
       'fc.ob.doneTitle': 'Hazırsınız', 'fc.ob.doneDesc': 'Ayarlar\'dan bu sihirbazı istediğiniz zaman yeniden açabilirsiniz.', 'fc.ob.start': 'Başla', 'fc.ob.reopen': 'Kurulum sihirbazını aç', 'fc.ob.saved': 'Kaydedildi',
       'fc.wn.title': 'Bu sürümde neler yeni', 'fc.wn.ver': 'Sürüm {v}', 'fc.wn.none': 'Bu sürüm iyileştirmeler ve hata düzeltmeleri içeriyor.', 'fc.wn.safe': 'Kayıtlarınız olduğu gibi korundu.', 'fc.wn.show': 'Sürüm notlarını göster',
-      'fc.ann.title': 'Duyurular', 'fc.ann.none': 'Henüz duyuru yok.', 'fc.ann.link': 'Bağlantıyı aç', 'fc.ann.important': 'Önemli', 'fc.ann.update': 'Şimdi güncelle',
+      'fc.ann.title': 'Duyurular', 'fc.ann.none': 'Henüz duyuru yok.', 'fc.ann.link': 'Bağlantıyı aç', 'fc.ann.important': 'Önemli', 'fc.update.later': 'Daha sonra', 'fc.ann.update': 'Şimdi güncelle',
       'fc.settings.about': 'Hakkında', 'fc.settings.version': 'Sürüm'
     },
     en: {
@@ -154,7 +154,7 @@
       'fc.ob.aiTitle': 'AI key (optional)', 'fc.ob.aiDesc': 'Add your own key for the AI features. The key is stored only on this device and sent only to the provider you choose.', 'fc.ob.aiProvider': 'Provider', 'fc.ob.aiKey': 'API key', 'fc.ob.aiGet': 'Get a key here', 'fc.ob.aiOk': 'The key works.', 'fc.ob.aiBad': 'The key was rejected; make sure you copied it correctly.', 'fc.ob.aiUnk': 'The key could not be checked; it was saved anyway.',
       'fc.ob.doneTitle': 'You are all set', 'fc.ob.doneDesc': 'You can reopen this wizard from Settings at any time.', 'fc.ob.start': 'Start', 'fc.ob.reopen': 'Open the setup wizard', 'fc.ob.saved': 'Saved',
       'fc.wn.title': 'What\'s new in this version', 'fc.wn.ver': 'Version {v}', 'fc.wn.none': 'This version brings improvements and bug fixes.', 'fc.wn.safe': 'Your records were kept as they are.', 'fc.wn.show': 'Show release notes',
-      'fc.ann.title': 'Announcements', 'fc.ann.none': 'No announcements yet.', 'fc.ann.link': 'Open link', 'fc.ann.important': 'Important', 'fc.ann.update': 'Update now',
+      'fc.ann.title': 'Announcements', 'fc.ann.none': 'No announcements yet.', 'fc.ann.link': 'Open link', 'fc.ann.important': 'Important', 'fc.update.later': 'Later', 'fc.ann.update': 'Update now',
       'fc.settings.about': 'About', 'fc.settings.version': 'Version'
     },
     ar: {
@@ -176,7 +176,7 @@
       'fc.ob.aiTitle': 'مفتاح الذكاء الاصطناعي (اختياري)', 'fc.ob.aiDesc': 'أضف مفتاحك الخاص لميزات الذكاء الاصطناعي. يُحفظ المفتاح على هذا الجهاز فقط ولا يُرسل إلا إلى المزوّد الذي تختاره.', 'fc.ob.aiProvider': 'المزوّد', 'fc.ob.aiKey': 'مفتاح API', 'fc.ob.aiGet': 'احصل على مفتاح من هنا', 'fc.ob.aiOk': 'المفتاح يعمل.', 'fc.ob.aiBad': 'رُفض المفتاح؛ تأكّد من نسخه بشكل صحيح.', 'fc.ob.aiUnk': 'تعذّر التحقق من المفتاح؛ حُفظ على أي حال.',
       'fc.ob.doneTitle': 'كل شيء جاهز', 'fc.ob.doneDesc': 'يمكنك إعادة فتح هذا المعالج من الإعدادات في أي وقت.', 'fc.ob.start': 'ابدأ', 'fc.ob.reopen': 'فتح معالج الإعداد', 'fc.ob.saved': 'تم الحفظ',
       'fc.wn.title': 'ما الجديد في هذا الإصدار', 'fc.wn.ver': 'الإصدار {v}', 'fc.wn.none': 'يتضمن هذا الإصدار تحسينات وإصلاحات للأخطاء.', 'fc.wn.safe': 'بقيت سجلاتك محفوظة كما هي.', 'fc.wn.show': 'عرض ملاحظات الإصدار',
-      'fc.ann.title': 'الإعلانات', 'fc.ann.none': 'لا توجد إعلانات بعد.', 'fc.ann.link': 'فتح الرابط', 'fc.ann.important': 'مهم', 'fc.ann.update': 'حدّث الآن',
+      'fc.ann.title': 'الإعلانات', 'fc.ann.none': 'لا توجد إعلانات بعد.', 'fc.ann.link': 'فتح الرابط', 'fc.ann.important': 'مهم', 'fc.update.later': 'لاحقًا', 'fc.ann.update': 'حدّث الآن',
       'fc.settings.about': 'حول البرنامج', 'fc.settings.version': 'الإصدار'
     }
   });
@@ -2199,6 +2199,8 @@
   var FC = g.FC = g.FC || {};
   function T(k, v) { return FC.t(k, v); }
 
+  var promptedVersions = new Set();
+  var openUpdatePrompt = null;
   function mount(parent, o) {
     o = o || {};
     var ui = FC.ui, el = ui.el, icon = ui.icon, h = FC.host;
@@ -2247,9 +2249,27 @@
       function busy(s) { return ['downloading', 'verifying', 'installing', 'restarting'].indexOf(s) >= 0; }
       function drawUpdate() {
         var s = us.status, p = us.plan;
+        var available = p && (s === 'available' || s === 'ready');
+        if (available && !promptedVersions.has(p.version) && document.body) {
+          promptedVersions.add(p.version);
+          if (openUpdatePrompt) openUpdatePrompt.close();
+          openUpdatePrompt = ui.modal({
+            title: T('fc.update.avail', { v: p.version }),
+            dismiss: false,
+            buttons: [
+              { label: T('fc.update.later') },
+              { label: T('fc.ann.update'), cls: 'primary', onClick: function () {
+                FC.updater.run().catch(drawUpdate);
+              } }
+            ],
+            onClose: function () { openUpdatePrompt = null; }
+          });
+        } else if (openUpdatePrompt && (s === 'done' || s === 'none')) {
+          openUpdatePrompt.close();
+        }
         ub.className = 'btn small top-act update-act' + (s === 'available' ? ' avail' : '') + (busy(s) || s === 'checking' ? ' busy' : '');
         ub.disabled = busy(s) || s === 'checking';
-        ub.innerHTML = icon(s === 'checking' ? 'sync' : 'download', s === 'checking' ? 'fc-spin' : '') + '<span class="top-act-label">' + ui.esc(T('fc.update')) + '</span>' + (s === 'available' ? '<span class="update-dot"></span>' : '');
+        ub.innerHTML = icon(s === 'checking' ? 'sync' : 'download', s === 'checking' ? 'fc-spin' : '') + '<span class="top-act-label">' + ui.esc(available ? T('fc.update.avail', { v: p.version }) : T('fc.update')) + '</span>' + (s === 'available' ? '<span class="update-dot"></span>' : '');
         var tip = s === 'available' && p ? T('fc.update.avail', { v: p.version }) : s === 'none' ? T('fc.update.none', { v: us.current }) : T('fc.update.check');
         ub.title = tip; ub.setAttribute('aria-label', tip);
         floatBtns.innerHTML = '';

@@ -56,6 +56,16 @@ def t(text, **kw):
 
 # Türkçe: (English, العربية)
 STRINGS = {
+    "Benzer kayıtları karşılaştır": ("Compare similar records", "مقارنة السجلات المتشابهة"),
+    "Aynı adlı kayıt bulunamadı.": ("No records share a name.", "لم يتم العثور على سجلات تحمل الاسم نفسه."),
+    "Seçili iki kaydı birleştir": ("Merge the two selected records", "دمج السجلين المحددين"),
+    "Birleştir": ("Merge", "دمج"),
+    "İlk seçili satır kalır. İkinci kayıt çöp kutusuna taşınır ve adetler toplanır.": (
+        "The first selected row is kept. The second record goes to the trash and the quantities are added.",
+        "يُحتفظ بالصف الأول المحدد، ويُنقل السجل الثاني إلى سلة المحذوفات وتُجمع الكميات."),
+    "Bu iki kayıt birleştirilemedi. Fiyatı, konumu ve eksik ekleri kontrol edin.": (
+        "These two records could not be merged. Check the price, location, and attachments.",
+        "تعذّر دمج السجلين. تحقّق من السعر والموقع والمرفقات."),
     "⚡ Otomatik fiyat — henüz kontrol edilmedi": ("⚡ Automatic price — not checked yet", "⚡ سعر تلقائي — لم تتم مراجعته بعد"),
     "İşareti kaldırırsanız ya da fiyatı değiştirirseniz bu fiyat sizin girdiğiniz fiyat sayılır (✎).": ("If you untick this or change the price, it counts as a price you entered (✎).", "إذا أزلت العلامة أو غيّرت السعر، يُعتبر هذا السعر سعرًا أدخلته أنت (✎)."),
     "⚡ otomatik — kontrol edilmedi": ("⚡ automatic — not checked", "⚡ تلقائي — لم تتم مراجعته"),
@@ -506,6 +516,14 @@ STRINGS = {
     'Yeni etiket (boş = programın yazısı):': ('New label (empty = program text):', 'تسمية جديدة (فارغ = نص البرنامج):'),
     '{n} etiket değiştirildi': ('{n} labels changed', 'تم تغيير {n} تسمية'),
     'Etiketleri düzenle': ('Edit labels', 'تعديل التسميات'),
+    'Kutu QR etiketi': ('Box QR label', 'ملصق QR للصندوق'),
+    'Kutu kodunu kopyala': ('Copy box code', 'انسخ رمز الصندوق'),
+    'Kutu QR okut': ('Scan box QR code', 'امسح رمز QR للصندوق'),
+    'Kutu kodunu gir': ('Enter box code', 'أدخل رمز الصندوق'),
+    'Bu QR koduyla eşleşen bir yer bulunamadı.': ('No location matches this QR code.', 'لا يوجد مكان يطابق رمز QR هذا.'),
+    'Kutudaki eşyaları göster': ('Show items in the box', 'اعرض الأغراض في الصندوق'),
+    'Bu kutuya eşya ekle': ('Add an item to this box', 'أضف غرضًا إلى هذا الصندوق'),
+    'Fotoğrafta QR kodu okunamadı.': ('Could not read a QR code in the photo.', 'تعذرت قراءة رمز QR في الصورة.'),
     'Etiket ara…': ('Search labels…', 'ابحث في التسميات…'),
     'Programdaki yazı': ('Program text', 'نص البرنامج'),
     'Yeni etiket (boş = değişmesin)': ('New label (empty = unchanged)', 'تسمية جديدة (فارغ = بلا تغيير)'),

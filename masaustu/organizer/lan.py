@@ -101,6 +101,39 @@ def referenced_photos(db: Database):
 
 
 # ====================================================================== sunucu
+
+class RecordRevision:
+    """Read committed row revisions only when another SQLite connection commits."""
+    def __init__(self, path, tables, stamp):
+        import uuid
+        self.path = path
+        self.tables = tables
+        self.stamp = stamp
+        self.session = uuid.uuid4().hex
+        self.lock = threading.Lock()
+        self.connection = None
+        self.data_version = None
+        self.summary = None
+        self.number = 0
+
+    def current(self):
+        import sqlite3
+        from pathlib import Path
+        with self.lock:
+            if self.connection is None:
+                uri = Path(self.path).resolve().as_uri() + "?mode=ro"
+                self.connection = sqlite3.connect(uri, uri=True, check_same_thread=False, isolation_level=None)
+            con = self.connection
+            version = con.execute("PRAGMA data_version").fetchone()[0]
+            if version != self.data_version:
+                rows = tuple(tuple(con.execute("SELECT uid, " + self.stamp + " FROM " + table +
+                                               " ORDER BY uid")) for table in self.tables)
+                if rows != self.summary:
+                    self.summary = rows
+                    self.number += 1
+                self.data_version = version
+            return self.session + "." + str(self.number)
+
 class LanServer(QObject):
     """Bilgisayarda arka planda çalışan yerel ağ sunucusu."""
     data_changed = Signal()       # başka cihazdan yeni kayıt geldi
@@ -110,6 +143,7 @@ class LanServer(QObject):
         super().__init__(parent)
         self.db = db
         self.data_dir = db.data_dir
+        self.record_revision = RecordRevision(db.path, SYNC_TABLES, "mtime, deleted")
         self.httpd = None
         self.udp = None
         self.error = ""
@@ -271,6 +305,8 @@ class LanServer(QObject):
     _lock = threading.Lock()
 
     def handle(self, path, body):
+        if path == "/organizer/lan/revision":
+            return {"version": self.record_revision.current()}
         if path == "/organizer/lan/sync":
             with self._lock:
                 db = Database(self.data_dir)

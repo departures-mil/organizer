@@ -1,7 +1,7 @@
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QGridLayout, QHBoxLayout,
-                               QHeaderView, QLabel, QLineEdit, QListView, QListWidget,
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QGridLayout, QHBoxLayout,
+                               QHeaderView, QLabel, QLineEdit, QListView, QListWidget, QMessageBox,
                                QListWidgetItem, QMenu, QPushButton, QSplitter,
                                QTableWidget, QTableWidgetItem, QTabWidget, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget)
@@ -457,10 +457,13 @@ class ItemsPage(QWidget):
         self.trash_btn.setObjectName("Tool")
         self.trash_btn.setToolTip(t("Silinen eşyalar {n} gün burada kalır; geri yükleyebilirsiniz", n=extras.TRASH_DAYS))
         self.trash_btn.clicked.connect(self.open_trash)
+        duplicate_btn = QPushButton(t("Benzer kayıtları karşılaştır"))
+        duplicate_btn.setObjectName("Tool")
+        duplicate_btn.clicked.connect(self.compare_duplicates)
         for b in (self.mic_btn, self.undo_btn):
             tools.addWidget(b)
         tools.addStretch()
-        for b in (self.shop_btn, self.loan_btn, self.auto_btn, self.trash_btn):
+        for b in (duplicate_btn, self.shop_btn, self.loan_btn, self.auto_btn, self.trash_btn):
             tools.addWidget(b)
         root.addLayout(tools)
         self.banner = QLabel()
@@ -751,6 +754,76 @@ class ItemsPage(QWidget):
             self.cat_tree.reload()
             self.loc_tree.reload()
             self.reload_items(keep_id=item_id)
+
+    def compare_duplicates(self):
+        from unicodedata import normalize
+
+        groups = {}
+        for item in self.db.list_items():
+            key = " ".join(normalize("NFKC", item["name"]).casefold().split())
+            groups.setdefault(key, []).append(item)
+        dlg = QDialog(self)
+        dlg.setWindowTitle(t("Benzer kayıtları karşılaştır"))
+        dlg.resize(760, 420)
+        layout = QVBoxLayout(dlg)
+        choices = QComboBox(dlg)
+        for group in groups.values():
+            if len(group) > 1:
+                choices.addItem(f'{group[0]["name"]} ({len(group)})', group)
+        layout.addWidget(choices)
+        table = QTableWidget(0, 5, dlg)
+        table.setHorizontalHeaderLabels([t(s) for s in ("Adı", "Adet", "Kategori", "Yer", "Notlar")])
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        table.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        layout.addWidget(table)
+        controls = QDialogButtonBox(QDialogButtonBox.Close, parent=dlg)
+        merge = controls.addButton(t("Seçili iki kaydı birleştir"), QDialogButtonBox.ActionRole)
+        merge.setEnabled(False)
+        controls.rejected.connect(dlg.reject)
+        layout.addWidget(controls)
+
+        def display():
+            items = choices.currentData() or []
+            table.setRowCount(len(items))
+            for row, item in enumerate(items):
+                for col, field in enumerate(("name", "quantity", "category_path", "location_path", "notes")):
+                    table.setItem(row, col, QTableWidgetItem(str(item.get(field) or (0 if field == "quantity" else "—"))))
+
+        def edit(row, _col):
+            items = choices.currentData() or []
+            if 0 <= row < len(items):
+                dlg.accept()
+                self.edit_item(items[row]["id"])
+
+        def merge_selected():
+            rows = sorted({index.row() for index in table.selectionModel().selectedRows()})
+            items = choices.currentData() or []
+            if len(rows) != 2 or rows[-1] >= len(items):
+                return
+            target, source = (items[row] for row in rows)
+            message = t("İlk seçili satır kalır. İkinci kayıt çöp kutusuna taşınır ve adetler toplanır.")
+            if not confirm(dlg, t("Seçili iki kaydı birleştir"), message, yes=t("Birleştir")):
+                return
+            ids = [target["id"], source["id"]]
+            before = self.db.snapshot(ids)
+            if not self.db.merge_duplicate_items(*ids):
+                QMessageBox.information(dlg, t("Seçili iki kaydı birleştir"), t("Bu iki kayıt birleştirilemedi. Fiyatı, konumu ve eksik ekleri kontrol edin."))
+                return
+            self.undo_stack.append((t("Seçili iki kaydı birleştir"), before, None))
+            self._draw_undo()
+            dlg.accept()
+            self.reload_items(keep_id=target["id"])
+
+        if not choices.count():
+            choices.addItem(t("Aynı adlı kayıt bulunamadı."))
+        choices.currentIndexChanged.connect(display)
+        table.cellDoubleClicked.connect(edit)
+        table.itemSelectionChanged.connect(lambda: merge.setEnabled(len(table.selectionModel().selectedRows()) == 2))
+        merge.clicked.connect(merge_selected)
+        display()
+        dlg.exec()
 
     def delete_items(self, ids):
         ids = [i for i in ids if i]

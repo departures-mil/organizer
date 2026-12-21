@@ -824,7 +824,21 @@ const I18N = Object.assign({
  "Yedek dosyası seç": ["Choose a backup file", "اختر ملف نسخة احتياطية"],
  "Bu özellik için uygulamanın yeni sürümü gerekir.": ["This feature needs the new version of the app.", "تحتاج هذه الميزة إلى الإصدار الجديد من التطبيق."],
  "Otomatik yedekler telefonun Android/data/com.organizer.app/files/Yedekler klasörüne yazılır; „Paylaş“ ile Google Drive'a gönderebilirsiniz.": ["Automatic backups are written to the phone's Android/data/com.organizer.app/files/Yedekler folder; send one to Google Drive with “Share”.", "تُكتب النسخ التلقائية في مجلد Android/data/com.organizer.app/files/Yedekler على الهاتف؛ أرسلها إلى Google Drive عبر «مشاركة»."],
- "Excel / CSV / sigorta envanteri": ["Excel / CSV / insurance inventory", "Excel / CSV / جرد التأمين"]
+ "Excel / CSV / sigorta envanteri": ["Excel / CSV / insurance inventory", "Excel / CSV / جرد التأمين"],
+ "Benzer kayıtları karşılaştır": ["Compare similar records", "مقارنة السجلات المتشابهة"],
+ "Aynı adlı kayıt bulunamadı.": ["No records share a name.", "لم يتم العثور على سجلات تحمل الاسم نفسه."],
+ "Seçili iki kaydı birleştir": ["Merge the two selected records", "دمج السجلين المحددين"],
+ "Birleştir": ["Merge", "دمج"],
+ "İlk seçili satır kalır. İkinci kayıt çöp kutusuna taşınır ve adetler toplanır.": ["The first selected row is kept. The second record goes to the trash and the quantities are added.", "يُحتفظ بالصف الأول المحدد، ويُنقل السجل الثاني إلى سلة المحذوفات وتُجمع الكميات."],
+ "Bu iki kayıt birleştirilemedi. Fiyatı, konumu ve eksik ekleri kontrol edin.": ["These two records could not be merged. Check the price, location, and attachments.", "تعذّر دمج السجلين. تحقّق من السعر والموقع والمرفقات."],
+ "Kutu QR etiketi": ["Box QR label", "ملصق QR للصندوق"],
+ "Kutu kodunu kopyala": ["Copy box code", "انسخ رمز الصندوق"],
+ "Kutu QR okut": ["Scan box QR code", "امسح رمز QR للصندوق"],
+ "Kutu kodunu gir": ["Enter box code", "أدخل رمز الصندوق"],
+ "Bu QR koduyla eşleşen bir yer bulunamadı.": ["No location matches this QR code.", "لا يوجد مكان يطابق رمز QR هذا."],
+ "Kutudaki eşyaları göster": ["Show items in the box", "اعرض الأغراض في الصندوق"],
+ "Bu kutuya eşya ekle": ["Add an item to this box", "أضف غرضًا إلى هذا الصندوق"],
+ "Fotoğrafta QR kodu okunamadı.": ["Could not read a QR code in the photo.", "تعذرت قراءة رمز QR في الصورة."]
  },
  "defaults": {
   "Salon": [

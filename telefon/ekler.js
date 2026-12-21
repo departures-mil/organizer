@@ -585,3 +585,27 @@ function feedbackPage() {
       if (ready()) { await copyText(`${subject()}\n\n${body()}`); toast(t("Mesaj kopyalandı.")); } } }),
   ]) });
 }
+
+// Only paired devices exchange authenticated revision numbers. A full merge runs on change.
+let personalPeer = "", personalRevision = "", personalWrites = 0, acknowledgedWrites = -1;
+async function personalWatch() {
+  let delay = 450;
+  try {
+    if (document.hidden || Lan.busy || localStorage.getItem("personal-live") === "off") return;
+    const peer = Lan.peer();
+      if (!peer || !Lan.available()) return;
+      const [host, port] = peer.split(":");
+      const key = await Lan.keyFor(host);
+      if (!key) return;
+      const event = await Lan.post(host, port, "/organizer/lan/revision", {key});
+    if (!event || typeof event.version !== "string") { delay = 8000; return; }
+    if (peer !== personalPeer || event.version !== personalRevision || acknowledgedWrites !== personalWrites) {
+      const writes = personalWrites;
+      const result = await Lan.run({quiet:true});
+      if (result) { personalPeer = peer; personalRevision = event.version; acknowledgedWrites = writes; }
+      else delay = 4000;
+    }
+  } catch { delay = 4000; }
+  finally { setTimeout(personalWatch, delay); }
+}
+setTimeout(personalWatch, 2500);

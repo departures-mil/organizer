@@ -428,6 +428,7 @@ const Cloud = {
 
   /** Değişiklikten kısa süre sonra kendiliğinden eşitle */
   soon(ms) {
+    if (typeof personalWrites !== "undefined" && !Lan.busy) personalWrites++;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.syncNow(), ms || 4000);
   },
