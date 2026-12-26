@@ -836,9 +836,16 @@ const I18N = Object.assign({
  "Kutu QR okut": ["Scan box QR code", "امسح رمز QR للصندوق"],
  "Kutu kodunu gir": ["Enter box code", "أدخل رمز الصندوق"],
  "Bu QR koduyla eşleşen bir yer bulunamadı.": ["No location matches this QR code.", "لا يوجد مكان يطابق رمز QR هذا."],
- "Kutudaki eşyaları göster": ["Show items in the box", "اعرض الأغراض في الصندوق"],
+ "Kutudaki eşyaları göster": ["Show items in this box", "عرض أغراض هذا الصندوق"],
  "Bu kutuya eşya ekle": ["Add an item to this box", "أضف غرضًا إلى هذا الصندوق"],
- "Fotoğrafta QR kodu okunamadı.": ["Could not read a QR code in the photo.", "تعذرت قراءة رمز QR في الصورة."]
+ "Fotoğrafta QR kodu okunamadı.": ["Could not read a QR code in the photo.", "تعذرت قراءة رمز QR في الصورة."],
+ "Son bulut eşitlemesi: {d}": ["Last cloud sync: {d}", "آخر مزامنة سحابية: {d}"],
+ "Buluta gönderilmeyi bekleyen kayıt: {n}": ["Records waiting for cloud sync: {n}", "سجلات تنتظر المزامنة السحابية: {n}"],
+ "Son doğrulanmış otomatik yedek: {d}": ["Last verified automatic backup: {d}", "آخر نسخة احتياطية تلقائية تم التحقق منها: {d}"],
+ "Kayıtları karşılaştır": ["Compare records", "مقارنة السجلات"],
+ "Mevcut kayıt": ["Current record", "السجل الحالي"],
+ "Çakışma yedeği": ["Conflict backup", "النسخة الاحتياطية للتعارض"],
+ "Yedek doğrulanamadı.": ["The backup could not be verified.", "تعذّر التحقق من النسخة الاحتياطية."]
  },
  "defaults": {
   "Salon": [

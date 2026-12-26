@@ -516,15 +516,15 @@ class ItemsPage(QWidget):
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setIconSize(QSize(46, 46))
         self.table.verticalHeader().setDefaultSectionSize(56)
-        self.table.setWordWrap(False)
+        self.table.setWordWrap(True)
         self.table.horizontalHeader().setHighlightSections(False)
         setup_columns(self.table, db, "cols_items",
-                      {0: 62, 1: 200, 2: 64, 3: 130, 4: 150, 5: 110, 6: 110, 7: 220, 8: 200},  # 2.2.1: dar tabloda Kategori de görünsün
+                      {0: 62, 1: 200, 2: 64, 3: 130, 4: 220, 5: 110, 6: 110, 7: 220, 8: 200},
                       order=[0, 1, 2, 3, 4, 5, 7, 8, 6])
         self.header_sort = HeaderSort(self.table, labels, SORT_COLS, self.sort.currentData,
                                       lambda k: self.sort.setCurrentIndex(self.sort.findData(k)))
         self.table.itemSelectionChanged.connect(self._selection_changed)
-        self.table.cellDoubleClicked.connect(lambda r, c: self.edit_item(self._row_id(r)))
+        self.table.cellDoubleClicked.connect(self._open_cell)
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         tl.addWidget(self.table, 1)
@@ -644,7 +644,7 @@ class ItemsPage(QWidget):
                 price.setToolTip(t("✎ Sizin girdiğiniz fiyat"))
             cat = QTableWidgetItem(d["category_path"].split(" › ")[-1] or "—")
             cat.setToolTip(d["category_path"])
-            loc = QTableWidgetItem(d["location_path"].split(" › ")[-1] or "—")
+            loc = QTableWidgetItem(d["location_path"] or t("Belirtilmemiş"))
             loc.setToolTip(d["location_path"])
             added = QTableWidgetItem(fmt_date(d["created_at"]).split()[0])
             added.setToolTip(fmt_date(d["created_at"]))
@@ -699,6 +699,25 @@ class ItemsPage(QWidget):
     def _row_id(self, row):
         it = self.table.item(row, 1)
         return it.data(Qt.UserRole) if it else None
+
+    def _open_cell(self, row, column):
+        location = self.items[row]["location_id"]
+        if column == 4 and location is not None:
+            self.open_location(location)
+        else:
+            self.edit_item(self._row_id(row))
+
+    def open_location(self, location):
+        matches = self.loc_tree.findItems("*", Qt.MatchWildcard | Qt.MatchRecursive, 0)
+        node = next((item for item in matches if item.data(0, Qt.UserRole) == location), None)
+        if node is None:
+            return
+        self.clear_filters()
+        self.loan_btn.setChecked(False)
+        self.auto_btn.setChecked(False)
+        self.tabs.setCurrentIndex(1)
+        self.loc_tree.setCurrentItem(node)
+        self.loc_tree.scrollToItem(node)
 
     def _selected_ids(self):
         rows = sorted({i.row() for i in self.table.selectedIndexes()})
@@ -956,6 +975,9 @@ class ItemsPage(QWidget):
         menu = QMenu(self)
         if len(ids) == 1:
             menu.addAction(t("✎  Düzenle"), lambda: self.edit_item(ids[0]))
+            item = next((d for d in self.items if d["id"] == ids[0]), None)
+            if item and item["location_id"] is not None:
+                menu.addAction(t("Kutudaki eşyaları göster"), lambda: self.open_location(item["location_id"]))
             menu.addAction(t("🕘  Değişiklik geçmişi"), lambda: HistoryDialog(self.db, ids[0], self).exec())
             menu.addSeparator()
         for table, field, label in (("categories", "category_id", "Kategoriye taşı"),

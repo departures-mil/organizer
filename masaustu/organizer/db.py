@@ -7,6 +7,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from unicodedata import normalize
 
 TREE_TABLES = ("locations", "categories")
 
@@ -257,7 +258,7 @@ _AR_MARKS = dict.fromkeys(range(0x064B, 0x0653))  # Arapça hareke işaretleri
 
 def norm(text) -> str:
     """Harf farklarına duyarsız arama için metni sadeleştirir (Çivi -> civi, أ -> ا)."""
-    return (text or "").translate(_UPPER_TR).lower().translate(_FOLD_TR).translate(_AR_MARKS).replace("ـ", "")
+    return normalize("NFKC", text or "").translate(_UPPER_TR).lower().translate(_FOLD_TR).translate(_AR_MARKS).replace("ـ", "")
 
 
 # Sesli / yazılı soru sözcükleri: "Matkap nerede?" aramasında yalnızca "matkap" aranır.
@@ -537,7 +538,7 @@ class Database:
     def tree_rows(self, table):
         self._check(table)
         return [dict(r) for r in self.conn.execute(
-            f"SELECT id, name, parent_id, sort FROM {table} WHERE deleted=0 ORDER BY sort, name")]
+            f"SELECT id, uid, name, parent_id, sort FROM {table} WHERE deleted=0 ORDER BY sort, name")]
 
     def tree_ordered(self, table):
         """Ağacı derinlik öncelikli sırayla döndürür: [(id, ad, derinlik, tam_yol)]."""
@@ -743,7 +744,7 @@ class Database:
             FROM items i WHERE i.deleted=0 AND {"i.trashed_at<>''" if trashed else "i.trashed_at=''"}""").fetchall()
         cat_paths = self.tree_paths("categories")
         loc_paths = self.tree_paths("locations")
-        terms = [w for w in norm(search).split() if w not in QUESTION_WORDS] if search else []
+        terms = [w for w in re.split(r"[\s›>?!؟,،]+", norm(search)) if w and w not in QUESTION_WORDS]
         result = []
         for r in rows:
             cat = r["category_id"] if r["category_id"] in cat_paths else None
@@ -1477,6 +1478,13 @@ class Database:
         return [{"id": r["id"], "table": r["tablo"], "uid": r["uid"], "kind": r["tur"], "source": r["kaynak"],
                  "at": r["zaman"], "name": r["ad"]}
                 for r in self.conn.execute("SELECT * FROM arsiv WHERE geri_alindi='' ORDER BY id DESC LIMIT ?", (limit,))]
+
+    def archive_item_versions(self, aid):
+        row = self.conn.execute("SELECT uid, veri FROM arsiv WHERE id=? AND tablo='items'", (aid,)).fetchone()
+        if row is None:
+            return None, None
+        current = self.conn.execute("SELECT id FROM items WHERE uid=? AND deleted=0", (row["uid"],)).fetchone()
+        return (self.get_item(current["id"]) if current else None), json.loads(row["veri"])
 
     def archive_restore(self, aid):
         """Arşivdeki kaydı geri getirir: yeni bir değişiklik olarak yazılır (diğer cihazlara da gider)."""

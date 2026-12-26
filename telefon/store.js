@@ -25,7 +25,7 @@ const FOLD = { "ı": "i", "ç": "c", "ğ": "g", "ö": "o", "ş": "s", "ü": "u",
   "أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ة": "ه", "ى": "ي" };
 
 function norm(text) {
-  let s = (text || "").replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase();
+  let s = (text || "").normalize("NFKC").replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase();
   s = s.replace(/[ıçğöşüâîûأإآٱةى]/g, ch => FOLD[ch]);
   return s.replace(/[ً-ْـ]/g, "");
 }
@@ -358,7 +358,7 @@ const Store = {
 
   listItems({ search = "", categories = null, locations = null, sort = "newest", trashed = false } = {}) {
     const catPaths = this.treePaths("categories"), locPaths = this.treePaths("locations");
-    const terms = norm(search).split(/\s+/).filter(w => w && !QUESTION_WORDS.has(w));
+    const terms = norm(search).split(/[\s›>?!؟,،]+/).filter(w => w && !QUESTION_WORDS.has(w));
     const out = [];
     for (const r of (trashed ? this.trashItemsList() : this.liveItems())) {
       const cat = catPaths.has(r.category) ? r.category : "";

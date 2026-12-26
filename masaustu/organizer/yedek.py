@@ -157,8 +157,14 @@ def run(db, now=None, s=None):
     name = f"{PREFIX}{now:%Y-%m-%d_%H%M}." + ("ozb" if pw else "zip")
     target = folder / name
     tmp = folder / (name + ".tmp")
-    tmp.write_bytes(make(db, pw))
-    os.replace(tmp, target)
+    try:
+        tmp.write_bytes(make(db, pw))
+        with zipfile.ZipFile(io.BytesIO(read(tmp, pw))) as archive:
+            if "organizer.db" not in archive.namelist() or archive.testzip() is not None:
+                raise BadBackup("zip")
+        os.replace(tmp, target)
+    finally:
+        tmp.unlink(missing_ok=True)
     prune(folder, s["keep"])
     return target
 

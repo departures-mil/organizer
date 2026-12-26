@@ -178,6 +178,15 @@ final class FcBridge {
 
     // ---------- YEREL EK: Java tarafında indirme + ApkPatchInstaller ----------
     @JavascriptInterface
+    public boolean hasCachedApk(String sha256, long size) {
+        try {
+            return installer().hasCachedApk(sha256, size);
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
     public void apkUpdate(final String planJson) {
         if (busy) { emit("{\"type\":\"error\",\"error\":\"BUSY\"}"); return; }
         busy = true;
@@ -205,7 +214,7 @@ final class FcBridge {
                             });
                     emit("{\"type\":\"installing\"}");
                     installOnUi(apk);
-                    emit("{\"type\":\"done\",\"result\":\"done\"}");
+                    emit("{\"type\":\"done\",\"result\":\"pending\"}");
                 } catch (Exception e) {
                     emit("{\"type\":\"error\",\"error\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}");
                 } finally {

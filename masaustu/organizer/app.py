@@ -26,6 +26,11 @@ LOCALES = {
 
 # "Bu sürümde neler yeni" (güncellemeden sonraki ilk açılış; latest.json notları yoksa bunlar gösterilir)
 NEWS = {
+    "2.3.9": {
+        "tr": "Ad, not, kategori ve yerden arayın, sonuçtan kutuyu açın. Android'de hızlı eşya ekleyin. Eşitleme ve doğrulanmış yedek durumunu görün, çakışan kayıtları karşılaştırın.",
+        "en": "Search by name, notes, category or location and open a box from the results. Add items quickly on Android. See sync and verified backup status and compare conflicting records.",
+        "ar": "ابحث بالاسم أو الملاحظات أو الفئة أو الموقع وافتح الصندوق من النتائج. أضف الأغراض بسرعة على أندرويد. اطّلع على حالة المزامنة والنسخ الاحتياطي وقارن السجلات المتعارضة.",
+    },
     '2.3.8': {'tr': 'Benzer kayıtları karşılaştırıp birleştirin. Kişisel sunucu rehberi ve eşlenmiş cihazlar arasında canlı eşitleme eklendi.', 'en': 'Compare and merge similar records. Includes a personal server guide and live sync for paired devices.', 'ar': 'قارن السجلات المتشابهة وادمجها. يتضمن دليل الخادم الشخصي والمزامنة بين الأجهزة المقترنة.'},
     '2.3.6': {'tr': 'Windows uygulamasında Ctrl+F ile ekrandaki kelimeleri arayabilirsiniz.', 'en': 'Use Ctrl+F to find words on the current screen in the Windows app.', 'ar': 'يمكنك البحث عن الكلمات في الشاشة الحالية لتطبيق ويندوز باستخدام Ctrl+F.'},
     "2.3.5": {
@@ -231,7 +236,11 @@ class Controller:
 
         def done(path):
             self._ab_busy = False
-            self.db.set_setting("auto_backup_last", datetime.now().isoformat(timespec="seconds"))
+            stamp = datetime.now().isoformat(timespec="seconds")
+            self.db.set_setting("auto_backup_last", stamp)
+            self.db.set_setting("verified_backup_last", stamp)
+            if self.win:
+                self.win.settings_page.refresh_data_status()
 
         def failed(e):
             self._ab_busy = False

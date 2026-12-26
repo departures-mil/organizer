@@ -249,6 +249,9 @@ class Updater:
 
     def download(self, item, dest, mode):
         """Akışlı indirme + ilerleme + boyut/SHA-256 denetimi. Hata → UpdateError."""
+        if self._verified_local(item, dest):
+            self._set(status='verifying', mode=mode)
+            return dest
         self._set(status='downloading', mode=mode, progress={'done': 0, 'total': item['size'], 'pct': 0, 'remaining': item['size'], 'speed': 0, 'finished': False})
         tr = _progress.tracker(item['size'])
         os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -286,6 +289,27 @@ class Updater:
         os.replace(dest + '.part', dest)
         return dest
 
+    def _verified_local(self, item, path=None):
+        path = path or os.path.join(self.staging, _safe_name(item['file']))
+        try:
+            return os.path.getsize(path) == item['size'] and sha256_file(path)[1] == item['sha256']
+        except OSError:
+            return False
+
+    def _check_plan(self):
+        cache_key = 'update.manifest.' + manifest_url(self.cfg)
+        try:
+            man = self._read_json(manifest_url(self.cfg))
+        except (OSError, UpdateError):
+            cached = storage.get(cache_key)
+            p = plan(cached, self.cfg) if cached else None
+            if p and (self._verified_local(p['full']) or self._verified_local(p)):
+                return p
+            raise
+        p = plan(man, self.cfg) if man else None
+        storage.set(cache_key, man)
+        return p
+
     # -------- denetle
     def check(self, silent=False):
         with self._lock:
@@ -300,8 +324,7 @@ class Updater:
         if not silent:
             self._set(status='checking', error=None)
         try:
-            man = self._read_json(manifest_url(self.cfg))
-            p = plan(man, self.cfg) if man else None
+            p = self._check_plan()
             if p:
                 storage.set('whatsnew.pending', {'version': p['version'], 'notes': p['notes']})
             bg = prepare and bool(p) and self.auto_install and self.can_update() and self._pending is None
@@ -383,7 +406,7 @@ class Updater:
             storage.set('whatsnew.pending', {'version': p['version'], 'notes': p['notes']})
             os.makedirs(self.staging, exist_ok=True)
             try:
-                if p['mode'] == 'patch':
+                if p['mode'] == 'patch' and not self._verified_local(p['full']):
                     try:
                         out = self._patch(p)
                         self._install(p, out, p['channel'])

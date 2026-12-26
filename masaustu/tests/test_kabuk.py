@@ -111,3 +111,71 @@ def test_guncelle_dugmesi_ilk_tikta_indirir(ctl, monkeypatch, tmp_path):
         "https://github.com/departures-mil/organizer/releases/download/v99.0.0/Organizer.zip",
     ]
     assert result == [("99.0.0", "win-app", payload, False)]
+
+
+def test_arama_ve_kutu_gorunumu(ctl):
+    p = ctl.win.items_page
+    root = p.db.add_node("locations", "Test Balkon")
+    cabinet = p.db.add_node("locations", "Dolap", root)
+    box = p.db.add_node("locations", "Mavi Kutu", cabinet)
+    cat = p.db.add_node("categories", "Hırdavat Test")
+    base = {"quantity": 1, "location_id": box, "currency": "TRY", "created_at": "2026-01-01 10:00:00", "notes": ""}
+    drill = p.db.save_item({**base, "name": "Şarjlı matkap", "notes": "Yedek uç", "category_id": cat})
+    other = p.db.save_item({**base, "name": "Tornavida"})
+    p.loc_tree.reload()
+    p.search.setText("s\u0327arjli, yedek hirdavat Dolap›Mavi")
+    p.reload_items()
+    assert [row["id"] for row in p.items] == [drill]
+    assert p.table.item(0, 4).text() == "Test Balkon › Dolap › Mavi Kutu"
+    p._open_cell(0, 4)
+    assert p.loc_tree.selected_id() == box
+    assert {row["id"] for row in p.items} == {drill, other}
+
+
+def test_guncelleme_bildirimi_erteleme_ve_yeni_oturum(ctl, monkeypatch):
+    tb = ctl.win.tb
+    version = "98.0.0"
+    monkeypatch.setattr(tb, "_prompted_versions", set())
+    monkeypatch.setattr(tb, "isVisible", lambda: True)
+    monkeypatch.setattr(tb.ctl, "state", {"status": "available", "plan": {"version": version}})
+    applied = []
+    monkeypatch.setattr(tb.ctl, "run", lambda: applied.append(version))
+    tb._prompt_update()
+    dialog = tb._update_prompt
+    assert version in dialog.text()
+    dialog.reject()
+    tb._prompt_update()
+    assert tb._update_prompt is None
+
+    tb._prompted_versions.clear()  # yeniden açılışta yeni üst çubuk
+    tb._prompt_update()
+    dialog = tb._update_prompt
+    accept = next(button for button in dialog.buttons() if dialog.buttonRole(button) == dialog.ButtonRole.AcceptRole)
+    accept.click()
+    assert applied == [version]
+    assert tb._update_prompt is None
+
+
+def test_dogrulanmis_yerel_guncelleme_tekrar_indirilmez(monkeypatch, tmp_path):
+    from fccore import updater as U
+    payload = b"Organizer offline package"
+    filename = "Organizer.zip"
+    asset = {"file": filename, "size": len(payload), "sha256": sha256(payload).hexdigest()}
+    manifest = {"schema": 1, "app": "organizer", "version": "99.0.0", "assets": {"win-app": asset}}
+    data = {}
+    monkeypatch.setattr(U.storage, "get", data.get)
+    monkeypatch.setattr(U.storage, "set", data.__setitem__)
+    updater = U.Updater(repo="organizer", version="2.3.8", can_update=True, staging=str(tmp_path))
+    updater.opener = lambda url: BytesIO(json.dumps(manifest).encode())
+    assert updater.check()["version"] == "99.0.0"
+    target = tmp_path / filename
+    target.write_bytes(payload)
+
+    def offline(url):
+        raise U.UpdateError("OFFLINE")
+
+    updater.opener = offline
+    assert updater.check()["version"] == "99.0.0"
+    assert updater.download(asset, str(target), "full") == str(target)
+    target.write_bytes(b"x" * len(payload))
+    assert updater.check() is None

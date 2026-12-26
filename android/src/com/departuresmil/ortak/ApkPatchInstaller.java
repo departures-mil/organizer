@@ -62,7 +62,7 @@ public final class ApkPatchInstaller {
                           Listener listener) throws IOException {
         File dir = updatesDir();
         File out = new File(dir, "update.apk");
-        if (out.exists() && fullSha256.equalsIgnoreCase(FcDelta.hex(FcDelta.sha256(out)))) return out; // önceden hazır
+        if (hasCachedApk(fullSha256, fullSize)) return out;
 
         if (patchUrl != null && canPatch()) {
             File patch = new File(dir, "update.patch");
@@ -90,6 +90,11 @@ public final class ApkPatchInstaller {
             throw new IOException("indirilen APK SHA-256 uyuşmuyor");
         }
         return out;
+    }
+
+    public boolean hasCachedApk(String sha256, long size) throws IOException {
+        File apk = new File(updatesDir(), "update.apk");
+        return apk.isFile() && apk.length() == size && sha256.equalsIgnoreCase(FcDelta.hex(FcDelta.sha256(apk)));
     }
 
     /** Split APK (App Bundle) kurulumlarında tek sourceDir yeni APK'yı temsil etmez → yama kullanılamaz. */

@@ -2,7 +2,7 @@
  * tarih, not), sınıflandırma ağaçları, arama, sıralama, toplu taşıma/silme, ustalar ve dükkanlar, ayarlar, yedek, bulut. */
 "use strict";
 
-const APP_VERSION = "2.3.8";   // semver (2.2.0'dan beri ekranda da aynı); eski 2.1.0.x güncelleyicileri bunu "daha yeni" görür
+const APP_VERSION = "2.3.9";   // semver (2.2.0'dan beri ekranda da aynı); eski 2.1.0.x güncelleyicileri bunu "daha yeni" görür
 function goster(v) {
   const p = String(v === undefined ? APP_VERSION : (v || "")).trim().split(".").filter(x => x !== "");
   if (!p.length) return "";
@@ -265,14 +265,7 @@ function openBoxCode(code) {
   const uid = code.startsWith(boxQrPrefix) ? code.slice(boxQrPrefix.length) : "";
   const path = Store.treePaths("locations").get(uid);
   if (!path) { toast(t("Bu QR koduyla eşleşen bir yer bulunamadı.")); return; }
-  menu(path, [
-    [t("Kutudaki eşyaları göster"), () => {
-      Object.assign(ItemsPage, { loc: uid, cat: null, search: "", onlyAuto: false, onlyLoan: false, adv: {} });
-      App.tab = 0;
-      App.render();
-    }],
-    [t("Bu kutuya eşya ekle"), () => itemForm(null, null, { location: uid })],
-  ]);
+  ItemsPage.openLocation(uid);
 }
 
 async function decodeBoxPhoto(files) {
@@ -347,6 +340,15 @@ function sortBar(cols, cur, onPick) {
 const ItemsPage = {
   search: "", cat: null, loc: null, sort: null, sel: new Set(), scroll: 0, onlyAuto: false, onlyLoan: false, adv: {},
 
+  openLocation(uid) {
+    if (!Store.treePaths("locations").has(uid)) return;
+    this.sel.clear();
+    Object.assign(this, { loc: uid, cat: null, search: "", onlyAuto: false, onlyLoan: false, adv: {} });
+    App.tab = 0;
+    App.render();
+    window.scrollTo(0, 0);
+  },
+
   render(root) {
     const paths = { categories: Store.treePaths("categories"), locations: Store.treePaths("locations") };
     if (this.cat && !paths.categories.has(this.cat)) this.cat = null;
@@ -355,7 +357,11 @@ const ItemsPage = {
 
     const input = el("input", { type: "search", value: this.search, placeholder: t("🔍  Eşya adı, kategori, yer ya da not ile ara…") });
     let timer;
-    input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { this.search = input.value; this.renderList(); }, 200); });
+    input.addEventListener("input", () => {
+      this.search = input.value;
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (input.isConnected) this.renderList(); }, 200);
+    });
     root.append(el("div.search", null, [input, this.search ? el("button.clear", { text: "✕", onclick: () => { this.search = ""; App.render(); } }) : null,
       Undo.stack.length ? el("button.sbtn", { text: "↶", title: t("↶  Geri al") + ": " + Undo.stack[Undo.stack.length - 1].label, onclick: () => Undo.undo() }) : null,
       Voice.available() ? el("button.sbtn.mic", { text: "🎤", title: t("🎤  Sesle ara / ekle"), onclick: () => Voice.start() }) : null]));
@@ -388,7 +394,7 @@ const ItemsPage = {
     this.summary = el("div.summary");
     this.list = el("div");
     root.append(this.summary, this.list);
-    root.append(el("button.fab", { onclick: () => itemForm() }, [el("b", { text: "＋" }), t("Yeni Eşya")]));
+    root.append(el("button.fab", { onclick: () => quickItemForm(this.loc) }, [el("b", { text: "＋" }), t("Yeni Eşya")]));
     this.renderList();
   },
 
@@ -452,8 +458,10 @@ const ItemsPage = {
     ]);
     const meta = el("div.meta");
     if (d.category_path) meta.append(el("span.tag", { text: d.category_path }));
-    if (d.location_path) meta.append(el("span.tag.loc", { text: "📍 " + d.location_path }));
-    if (!d.category_path && !d.location_path) meta.append(t("Belirtilmemiş"));
+    if (d.location_path) {
+      meta.append(el("button.tag.loc", { type: "button", text: "📍 " + d.location_path,
+        onclick: event => { event.stopPropagation(); this.openLocation(d.location); } }));
+    } else meta.append(el("span.tag", { text: t("Bulunduğu yer:") + " " + t("Belirtilmemiş") }));
     if (d.loan_to) meta.append(el("span.tag.loan" + (overdueDays(d) > 0 ? ".late" : ""), { text: loanText(d) }));
     for (const [f, lab] of [["warranty_until", t("Garanti")], ["expires_on", t("Son kullanma")]]) {   // 2.3.0
       const st = dayStatus(d[f]);
@@ -773,6 +781,45 @@ function photoEditor(names, receipts) {
 function localInputValue(created) {
   const m = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)/.exec(created || "");
   return m ? `${m[1]}T${m[2]}` : nowStr().slice(0, 16).replace(" ", "T");
+}
+
+function quickItemForm(initialLocation) {
+  const locations = Store.treePaths("locations");
+  let location = initialLocation ?? Store.get("last_item_location", "");
+  if (!locations.has(location)) location = "";
+  const name = el("input.in", { placeholder: t("Örn. 4x40 sunta vidası"), "aria-label": t("Adı:") });
+  const photos = photoEditor([]);
+  const message = el("div.err", { role: "status" });
+  const locationButton = el("button.btn.block");
+  const renderLocation = () => { locationButton.textContent = locations.get(location) || t("Belirtilmedi"); };
+  renderLocation();
+  locationButton.onclick = async () => {
+    const selected = await pickNode("locations", location);
+    if (selected !== undefined) { location = selected || ""; renderLocation(); }
+  };
+  let saving = false;
+  fullPage({ title: t("Yeni eşya"), saveLabel: t("Kaydet"),
+    onSave: async close => {
+      if (saving) return;
+      if (!name.value.trim()) { message.textContent = t("Lütfen bir ad yazın"); name.focus(); return; }
+      saving = true;
+      try {
+        await Store.saveItem({ name: name.value, quantity: 1, category: ItemsPage.cat || "", location,
+          currency: Store.get("default_currency", "TRY") }, await photos.commit());
+      } catch (error) {
+        message.textContent = String(error);
+        saving = false;
+        return;
+      }
+      Store.set("last_item_location", location).catch(() => {});
+      Cloud.soon();
+      close();
+      App.render();
+      toast(t("Kaydedildi"));
+    },
+    build: () => el("div", null, [name, el("label.f", { text: t("Bulunduğu yer:") }), locationButton,
+      photos.node, message]),
+  });
 }
 
 /** Eşya ekle / düzenle */
@@ -1329,9 +1376,21 @@ const SettingsPage = {
       el("div.hint", { text: t("Bilgisayarda Organizer açık olmalı. İlk seferde bilgisayarın Ayarlar sayfasındaki 6 haneli eşleme kodu sorulur (iki cihaz aynı bulut hesabındaysa sorulmaz).") }),
       lanStatus, lanBtns,
     ]));
+    const dataStatus = el("div", { role: "status" });
+    this.dataStatusDraw = () => {
+      const pending = Object.values(Store.dirtyRecords()).reduce((count, rows) => count + rows.length, 0);
+      const verified = Store.get("verified_backup_last", "");
+      dataStatus.replaceChildren(...[
+        t("Son bulut eşitlemesi: {d}", { d: Store.get("sync_last", "") || "—" }),
+        t("Son yerel ağ eşitlemesi: {d}", { d: Store.get("lan_last", "") || "—" }),
+        t("Buluta gönderilmeyi bekleyen kayıt: {n}", { n: fmtNum(pending) }),
+        t("Son doğrulanmış otomatik yedek: {d}", { d: verified ? new Date(verified).toLocaleString(I18N.lang) : "—" }),
+      ].map(text => el("div.hint", { text })));
+    };
+    this.dataStatusDraw();
     cards.push(el("div.card.section", null, [
       el("h3", { text: t("Veriler ve yedek") }),
-      el("div.hint", { text: t("Kayıtlar ve fotoğraflar bu telefonda saklanır. Bulut hesabı bağlıysa bilgisayarla da eşitlenir.") }),
+      dataStatus,
       el("button.btn.block", { text: t("💾  Yedek al (.json) ve paylaş"), onclick: backup }),
       el("button.btn.block", { text: t("🗑 Çöp kutusu ({n})", { n: Store.trashItemsList().length }), onclick: trashPage }),
     ]));
@@ -1443,7 +1502,10 @@ const App = {
 
   syncState(text) {
     Kabuk.esitleme(text);
-    if (this.tab === 2 && SettingsPage.cloudDraw) SettingsPage.cloudDraw();
+    if (this.tab === 2) {
+      if (SettingsPage.cloudDraw) SettingsPage.cloudDraw();
+      if (SettingsPage.dataStatusDraw) SettingsPage.dataStatusDraw();
+    }
   },
 
   /** Üst çubuktaki Eşitle: bulut bağlıysa bulut, yoksa yerel ağdaki bilgisayar, o da yoksa hesap formu */

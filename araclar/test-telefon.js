@@ -98,6 +98,28 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
   assert.ok(/Kışlık mont/.test(r.ask), 'Asistan: ' + r.ask);
   assert.strictEqual(r.restoreQty, 3); assert.ok(r.restoreKeeps, 'geri yükleme silmez'); assert.strictEqual(r.restoreLog, 'yedekten');
   assert.deepStrictEqual(errors, [], 'sayfa hataları');
+  await p.evaluate(async () => {
+    FC.i18n.set('tr');
+    const root = await Store.addNode('locations', 'Test Balkon', '');
+    const box = await Store.addNode('locations', 'Mavi Kutu', root);
+    const cat = await Store.addNode('categories', 'Hırdavat Test', '');
+    window.testBox = box;
+    await Store.saveItem({ name: 'Şarjlı matkap', notes: 'Yedek uç', quantity: 1, location: box, category: cat }, []);
+    await Store.saveItem({ name: 'Tornavida', quantity: 1, location: box }, []);
+    App.tab = 0;
+    App.render();
+  });
+  await p.locator('#page input[type=search]').fill('s\u0327arjli, yedek hirdavat Balkon›Mavi');
+  await p.locator('#page .item').filter({ hasText: 'Şarjlı matkap' }).waitFor();
+  await p.waitForFunction(() => document.querySelectorAll('#page .item').length === 1);
+  const place = p.locator('#page .item button.loc');
+  assert.match(await place.textContent(), /Test Balkon › Mavi Kutu/);
+  await place.click();
+  assert.strictEqual(await p.locator('#page .item').count(), 2);
+  await p.locator('#page .fab').click();
+  await p.locator('input[aria-label="Adı:"]').fill('Hızlı kayıt');
+  await p.getByRole('button', { name: 'Kaydet', exact: true }).click();
+  await p.waitForFunction(() => Store.liveItems().some(d => d.name === 'Hızlı kayıt' && d.location === window.testBox));
   const android = await browser.newPage({ viewport: { width: 412, height: 860 } });
   await android.route(/github\.com|githubusercontent|firestore|googleapis|formsubmit/, route => route.fulfill({ status: 404 }));
   await android.addInitScript(() => {
@@ -124,6 +146,19 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
     'https://github.com/departures-mil/organizer/releases/latest/download/latest.json',
     'https://github.com/departures-mil/organizer/releases/download/v99.0.0/Organizer.apk'
   ], 'Android ilk dokunuşta denetler ve indirmeyi başlatır');
+  const appUrl = 'http://127.0.0.1:' + srv.address().port + '/';
+  await android.reload();
+  await android.evaluate(() => FC.updater.check());
+  const prompt = android.getByRole('dialog').filter({ hasText: '99.0.0' });
+  await prompt.getByRole('button', { name: 'Daha sonra' }).click();
+  await android.evaluate(() => FC.updater.check());
+  assert.strictEqual(await prompt.count(), 0, 'aynı oturumda bildirim tekrarlanmaz');
+  assert.match(await android.locator('#tbHost .update-act').getAttribute('title'), /99\.0\.0/);
+  await android.goto(appUrl);
+  await android.evaluate(() => FC.updater.check());
+  await prompt.getByRole('button', { name: 'Şimdi güncelle' }).click();
+  await android.waitForFunction(() => FC.updater.state().status === 'done');
+  assert.strictEqual(await prompt.count(), 0);
   await browser.close(); srv.close();
   console.log('telefon testi: TAMAM');
 })().catch(e => { console.error(e); process.exit(1); });

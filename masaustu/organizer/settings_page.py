@@ -3,9 +3,9 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QFormLayout, QGridLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QFileDialog, QFormLayout, QGridLayout,
                                QHBoxLayout, QInputDialog, QLabel, QLineEdit, QProgressBar, QPushButton, QScrollArea,
-                               QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QPlainTextEdit, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from .common import Card, NewNodeDialog, confirm, info
 from . import __version__
@@ -386,6 +386,9 @@ class SettingsPage(QScrollArea):
         from fccore.widgets import label
         db = self.db
         c = self._card(t("Veriler ve yedek"), "download")
+        self.data_status = label("", "muted", wrap=True)
+        c.add(self.data_status)
+        self.refresh_data_status()
         path = label(str(db.data_dir), "muted", wrap=True)
         path.setTextInteractionFlags(Qt.TextSelectableByMouse)
         c.add(path)
@@ -475,7 +478,10 @@ class SettingsPage(QScrollArea):
         self.ab_status.setText(t("Yedek alınıyor…"))
 
         def done(path):
-            self.db.set_setting("auto_backup_last", datetime.now().isoformat(timespec="seconds"))
+            stamp = datetime.now().isoformat(timespec="seconds")
+            self.db.set_setting("auto_backup_last", stamp)
+            self.db.set_setting("verified_backup_last", stamp)
+            self.refresh_data_status()
             self._ab_draw()
             info(self, t("Yedek alındı"), t("Yedek kaydedildi:\n{path}", path=path))
 
@@ -571,10 +577,62 @@ class SettingsPage(QScrollArea):
             b.setProperty("fc", "btn small")
             b.clicked.connect(lambda _=False, i=r["id"], n=name: self._restore(i, n))
             row = hbox(txt, None, b)
+            if r["table"] == "items" and r["kind"] == "cakisma":
+                compare = QPushButton(t("Kayıtları karşılaştır"))
+                compare.setProperty("fc", "btn small")
+                compare.clicked.connect(lambda _=False, i=r["id"]: self._compare_archive(i))
+                row.layout().insertWidget(row.layout().count() - 1, compare)
             row.setProperty("fc", "fc-li")
             lay.addWidget(row)
         if total > len(rows):
             lay.addWidget(label(t("… ve {n} kayıt daha", n=total - len(rows)), "muted"))
+
+    def _compare_archive(self, aid):
+        current, previous = self.db.archive_item_versions(aid)
+        if previous is None:
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle(t("Kayıtları karşılaştır"))
+        dialog.resize(780, 400)
+        layout = QHBoxLayout(dialog)
+        paths = {}
+        for table in ("locations", "categories"):
+            by_id = self.db.tree_paths(table)
+            paths[table] = {node["uid"]: by_id[node["id"]] for node in self.db.tree_rows(table)}
+        locations, categories = paths["locations"], paths["categories"]
+        for heading, item in ((t("Mevcut kayıt"), current), (t("Çakışma yedeği"), previous)):
+            column = QVBoxLayout()
+            column.addWidget(QLabel(heading))
+            details = QPlainTextEdit()
+            details.setReadOnly(True)
+            if item:
+                price = f"{item['price']} {item.get('currency', '')}" if item.get("price") is not None else "—"
+                details.setPlainText("\n".join((
+                    item.get("name", ""), f"{t('Adet:')} {item.get('quantity', '—')}",
+                    f"{t('Kategori:')} {item.get('category_path') or categories.get(item.get('category'), '—')}",
+                    f"{t('Bulunduğu yer:')} {item.get('location_path') or locations.get(item.get('location'), '—')}",
+                    f"{t('Alış fiyatı:')} {price}", f"{t('Notlar:')}\n{item.get('notes') or '—'}",
+                )))
+            else:
+                details.setPlainText(t("Belirtilmemiş"))
+            column.addWidget(details)
+            layout.addLayout(column)
+        dialog.exec()
+
+    def refresh_data_status(self):
+        if not hasattr(self, "data_status"):
+            return
+        db = self.db
+        self.data_status.setText("\n".join((
+            t("Son bulut eşitlemesi: {d}", d=db.get_setting("sync_last") or "—"),
+            t("Son yerel ağ eşitlemesi: {d}", d=db.get_setting("lan_last") or "—"),
+            t("Buluta gönderilmeyi bekleyen kayıt: {n}", n=db.dirty_count()),
+            t("Son doğrulanmış otomatik yedek: {d}", d=fmt_ts(db.get_setting("verified_backup_last") or "") or "—"),
+        )))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refresh_data_status()
 
     def _restore(self, aid, name):
         try:
@@ -606,6 +664,7 @@ class SettingsPage(QScrollArea):
             self.ensureWidgetVisible(self.lan_card, 0, 40)
 
     def _lan_state(self, *_):
+        self.refresh_data_status()
         try:
             self.lan_status.setText(self.lan.status_text())
             self.lan_code.setText(self.lan.code())
@@ -694,6 +753,7 @@ class SettingsPage(QScrollArea):
 
     # ------------------------------------------------------------ bulut
     def _cloud_state(self, *_):
+        self.refresh_data_status()
         try:
             connected = self.sync.is_connected()
             text = self.sync.status_text()

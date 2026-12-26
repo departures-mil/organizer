@@ -770,9 +770,14 @@ const AutoBackup = {
       if (s.pw) bytes = await ozbEncrypt(bytes, s.pw);
       const d = new Date();
       const name = `${this.PREFIX}${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.${s.pw ? "ozb" : "json"}`;
-      const res = Native.saveBackup(name, bytesToB64(bytes), s.keep);
+      const encoded = bytesToB64(bytes);
+      const res = Native.saveBackup(name, encoded, s.keep);
       if (res !== "ok") throw new Error(res);
-      await Store.set("auto_backup_last", new Date().toISOString());
+      if (Native.readBackup(name) !== encoded) throw new Error(t("Yedek doğrulanamadı."));
+      const stamp = new Date().toISOString();
+      await Store.set("auto_backup_last", stamp);
+      await Store.set("verified_backup_last", stamp);
+      if (App.tab === 2 && SettingsPage.dataStatusDraw) SettingsPage.dataStatusDraw();
       return name;
     } finally { this.busy = false; }
   },

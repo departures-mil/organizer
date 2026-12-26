@@ -72,6 +72,9 @@
 
   /* ---------- Android: güncelleme yerel tarafta (Java'da GitHub indirmesi + kurulu APK + yama → yeni APK; hata → tam APK) ---------- */
   if (FC.host.kind === 'android' && AB && typeof AB.apkUpdate === 'function') {
+    if (typeof AB.hasCachedApk === 'function') {
+      FC.host.update.hasCachedPackage = function (item) { return AB.hasCachedApk(item.sha256, item.size); };
+    }
     FC.host.update.run = function (plan, onEv) {
       return new Promise(function (resolve, reject) {
         window.__fcApk = function (ev) {
@@ -244,6 +247,24 @@
             FC.ui.toast(T('org.arsiv.geriAlindi', { s: a.name || '—' }), 'info');
             Cloud.soon(); ciz();
           } }));
+          if (a.table === 'items' && a.kind === 'cakisma') {
+            row.appendChild(el('button.btn.small', { type: 'button', text: t('Kayıtları karşılaştır'), onclick: function () {
+              const cur = Store.t.items.get(a.uid);
+              const locations = Store.treePaths('locations'), categories = Store.treePaths('categories');
+              function column(title, item) {
+                const text = item && !item.deleted ? [
+                  item.name, t('Adet:') + ' ' + item.quantity,
+                  t('Kategori:') + ' ' + (categories.get(item.category) || '—'),
+                  t('Bulunduğu yer:') + ' ' + (locations.get(item.location) || '—'),
+                  t('Alış fiyatı:') + ' ' + (item.price == null ? '—' : fmtPrice(item.price, item.currency)),
+                  t('Notlar:') + '\n' + (item.notes || '—')
+                ].join('\n') : t('Belirtilmemiş');
+                return el('div.card', null, [el('b', { text: title }), el('div.conflict-text', { text })]);
+              }
+              sheet(t('Kayıtları karşılaştır'), () => el('div.conflict-columns', null,
+                [column(t('Mevcut kayıt'), cur), column(t('Çakışma yedeği'), a.data)]));
+            } }));
+          }
           c.appendChild(row);
         });
         if (total > list.length) c.appendChild(FC.ui.el('p.muted', { text: T('org.arsiv.fazla', { n: total - list.length }) }));

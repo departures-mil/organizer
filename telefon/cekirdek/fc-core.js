@@ -783,7 +783,6 @@
       if (!o.silent) set({ status: 'checking', error: null });
       return checking;
     }
-    if (!online()) { if (!o.silent) set({ status: 'error', error: 'OFFLINE' }); return null; }
     checking = checkManifest(o.silent).finally(function () { checking = null; });
     return checking;
   }
@@ -792,8 +791,17 @@
     var prev = state.status;
     if (!silent) set({ status: 'checking', error: null });
     try {
-      var man = await loadManifest(), op = opts();
-      var p = man ? plan(man, op) : null;
+      var op = opts(), p, key = 'update.manifest.' + manifestUrl(op), h = host();
+      try {
+        if (!online()) throw Object.assign(new Error('OFFLINE'), { code: 'OFFLINE' });
+        var man = await loadManifest();
+        p = man ? plan(man, op) : null;
+        if (FC.storage) FC.storage.set(key, man);
+      } catch (error) {
+        var cached = FC.storage && FC.storage.get(key, null);
+        p = cached ? plan(cached, op) : null;
+        if (!p || !h.update || !h.update.hasCachedPackage || !h.update.hasCachedPackage(p.full)) throw error;
+      }
       if (p && FC.storage) FC.storage.set('whatsnew.pending', { version: p.version, notes: p.notes });
       set({ status: p ? 'available' : 'none', plan: p, current: op.version, checkedAt: new Date().toISOString(), error: null });
       return p;
@@ -838,7 +846,7 @@
           if (!tr || m !== curMode) { tr = FC.progress.tracker(ev.total || (m === 'patch' ? p.size : p.full.size)); curMode = m; }
           set({ status: 'downloading', mode: m, progress: tr.update(ev.done || 0, ev.finished) });
         });
-        set({ status: rn === 'restarting' ? 'restarting' : 'done' });
+        set({ status: rn === 'pending' ? 'available' : rn === 'restarting' ? 'restarting' : 'done' });
         return rn || 'native';
       } catch (e) {
         set({ status: 'error', error: e.code || e.message || 'ERR' });

@@ -803,3 +803,14 @@ def default_name(name, lang):
 from .i18n_230 import EK as _EK_230  # noqa: E402
 for _k, _v in _EK_230.items():
     STRINGS.setdefault(_k, _v)
+
+STRINGS.update({
+    "Kutudaki eşyaları göster": ("Show items in this box", "عرض أغراض هذا الصندوق"),
+    "Son bulut eşitlemesi: {d}": ("Last cloud sync: {d}", "آخر مزامنة سحابية: {d}"),
+    "Buluta gönderilmeyi bekleyen kayıt: {n}": ("Records waiting for cloud sync: {n}", "سجلات تنتظر المزامنة السحابية: {n}"),
+    "Son doğrulanmış otomatik yedek: {d}": ("Last verified automatic backup: {d}", "آخر نسخة احتياطية تلقائية تم التحقق منها: {d}"),
+    "Kayıtları karşılaştır": ("Compare records", "مقارنة السجلات"),
+    "Mevcut kayıt": ("Current record", "السجل الحالي"),
+    "Çakışma yedeği": ("Conflict backup", "النسخة الاحتياطية للتعارض"),
+    "Yedek doğrulanamadı.": ("The backup could not be verified.", "تعذّر التحقق من النسخة الاحتياطية."),
+})
