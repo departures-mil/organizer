@@ -470,11 +470,11 @@ public class MainActivity extends Activity {
 
         /** body: base64 (UTF-8 JSON) */
         @JavascriptInterface
-        public void lanPost(final int id, final String url, final String b64) {
+        public void lanTlsPost(final int id, final String cert, final String url, final String b64) {
             new Thread(new Runnable() {
                 public void run() {
                     String body = new String(Base64.decode(b64, Base64.DEFAULT), StandardCharsets.UTF_8);
-                    callback(id, true, post(url, body));
+                    callback(id, true, post(cert, url, body));
                 }
             }).start();
         }
@@ -569,10 +569,28 @@ public class MainActivity extends Activity {
     }
 
     /** Yerel ağdaki bilgisayara JSON gönderir; "durum\ngövde" döndürür (0 = ulaşılamadı). */
-    String post(String url, String body) {
+    String post(String anchor, String url, String body) {
         HttpURLConnection c = null;
         try {
-            c = (HttpURLConnection) new URL(url).openConnection();
+            java.security.cert.Certificate peer = java.security.cert.CertificateFactory.getInstance("X.509")
+                .generateCertificate(new java.io.ByteArrayInputStream(Base64.decode(anchor, Base64.DEFAULT)));
+            java.security.KeyStore trust = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType());
+            trust.load(null, null);
+            trust.setCertificateEntry("paired", peer);
+            javax.net.ssl.TrustManagerFactory managers = javax.net.ssl.TrustManagerFactory.getInstance(
+                javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+            managers.init(trust);
+            javax.net.ssl.SSLContext tls = javax.net.ssl.SSLContext.getInstance("TLS");
+            tls.init(null, managers.getTrustManagers(), null);
+            javax.net.ssl.HttpsURLConnection secure = (javax.net.ssl.HttpsURLConnection)
+                new URL(url).openConnection(java.net.Proxy.NO_PROXY);
+            secure.setSSLSocketFactory(tls.getSocketFactory());
+            secure.setHostnameVerifier((hostname, session) -> {
+                try { return peer.equals(session.getPeerCertificates()[0]); }
+                catch (javax.net.ssl.SSLPeerUnverifiedException e) { return false; }
+            });
+            secure.setInstanceFollowRedirects(false);
+            c = secure;
             c.setConnectTimeout(6000);
             c.setReadTimeout(90000);
             c.setRequestMethod("POST");

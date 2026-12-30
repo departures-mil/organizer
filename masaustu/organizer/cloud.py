@@ -158,7 +158,7 @@ class SyncManager(QObject):
 
     # ------------------------------------------------------------ eşitleme
     def sync_now(self):
-        if not self.is_connected() or self.busy():
+        if self.db.get_setting("sync_online", "0") != "1" or not self.is_connected() or self.busy():
             return
         self.worker = _Worker(self.db.data_dir, self.config(), self.db.get_setting("fb_refresh"))
         self.worker.done.connect(self._done)

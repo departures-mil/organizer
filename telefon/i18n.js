@@ -845,7 +845,10 @@ const I18N = Object.assign({
  "Kayıtları karşılaştır": ["Compare records", "مقارنة السجلات"],
  "Mevcut kayıt": ["Current record", "السجل الحالي"],
  "Çakışma yedeği": ["Conflict backup", "النسخة الاحتياطية للتعارض"],
- "Yedek doğrulanamadı.": ["The backup could not be verified.", "تعذّر التحقق من النسخة الاحتياطية."]
+ "Yedek doğrulanamadı.": ["The backup could not be verified.", "تعذّر التحقق من النسخة الاحتياطية."],
+ "Firebase üzerinden eşitle": ["Sync through Firebase", "المزامنة عبر Firebase"],
+ "TLS sertifikasını kopyala": ["Copy TLS certificate", "نسخ شهادة TLS"],
+ "Karşı cihazın Ayarlar bölümündeki TLS sertifikasını girin": ["Enter the TLS certificate from Settings on the paired device", "أدخل شهادة TLS من إعدادات الجهاز المقترن"]
  },
  "defaults": {
   "Salon": [

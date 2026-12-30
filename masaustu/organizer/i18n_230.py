@@ -1,6 +1,9 @@
 """2.3.0 çevirileri (Türkçe anahtar: (English, العربية)). i18n.STRINGS'e eklenir; telefona export_i18n.py ile gider."""
 
 EK = {
+    "Firebase üzerinden eşitle": ("Sync through Firebase", "المزامنة عبر Firebase"),
+    "TLS sertifikasını kopyala": ("Copy TLS certificate", "نسخ شهادة TLS"),
+    "Karşı cihazın Ayarlar bölümündeki TLS sertifikasını girin": ("Enter the TLS certificate from Settings on the paired device", "أدخل شهادة TLS من إعدادات الجهاز المقترن"),
     # ---- Asistan / yapay zeka
     "Sorunuzu biraz daha açık yazın: „Matkap nerede?“ · „Garantisi biten ne var?“":
         ("Please ask a bit more clearly: “Where is the drill?” · “Which warranties have ended?”",

@@ -166,7 +166,7 @@ function answerCard(search, items) {
 const LAN_PORT = 47321;
 const Lan = {
   busy: false, lastError: "",
-  available() { return NativeCall.has("lanPost") || location.protocol === "http:"; },
+  available() { return NativeCall.has("lanTlsPost"); },
   peer() { return Store.get("lan_peer", ""); },
   status() {
     if (this.busy) return t("Eşitleniyor…");
@@ -181,22 +181,21 @@ const Lan = {
     return [];
   },
   async post(host, port, path, body) {
-    const url = `http://${host}:${port || LAN_PORT}${path}`;
+    const url = `https://${host}:${port || LAN_PORT}${path}`;
     let status, text;
-    if (NativeCall.has("lanPost")) {
-      const raw = await NativeCall.call("lanPost", url, textToB64(JSON.stringify(body)));
+    const cert = Store.get("lan_cert_" + host + ":" + port, "");
+    if (!cert) throw new SyncError("identity");
+    if (NativeCall.has("lanTlsPost")) {
+      const raw = await NativeCall.call("lanTlsPost", cert, url, textToB64(JSON.stringify(body)));
       const i = raw.indexOf("\n");
       status = parseInt(raw.slice(0, i), 10);
       text = raw.slice(i + 1);
     } else {
-      let r;
-      try { r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
-      catch (e) { status = 0; text = String(e); }
-      if (r) { status = r.status; text = await r.text(); }
+      throw new SyncError("identity");
     }
     if (status === 401) throw new SyncError("key");
     if (!status) throw new SyncError("network", text);
-    if (status >= 400) throw new SyncError("server", text);
+    if (status < 200 || status >= 300) throw new SyncError("server", text);
     return text ? JSON.parse(text) : {};
   },
   /** Bilgisayarla eşitle: kayıtları gönder/al, eksik fotoğrafları gönder/al. */
@@ -247,6 +246,13 @@ const Lan = {
       name = Store.get("lan_peer_name", host);
     }
     port = parseInt(port, 10) || LAN_PORT;
+    const certSetting = "lan_cert_" + host + ":" + port;
+    if (!Store.get(certSetting) && quiet) return null;
+    if (!quiet) {
+      const cert = await ask(t("Karşı cihazın Ayarlar bölümündeki TLS sertifikasını girin"), {input:true, value:Store.get(certSetting, "")});
+      if (!cert) return null;
+      await Store.set(certSetting, cert.trim());
+    }
     let key = await this.keyFor(host);
     this.busy = true; this.lastError = ""; App.syncState(Cloud.statusText());
     try {
@@ -588,6 +594,7 @@ function feedbackPage() {
 
 // Only paired devices exchange authenticated revision numbers. A full merge runs on change.
 let personalPeer = "", personalRevision = "", personalWrites = 0, acknowledgedWrites = -1;
+let nextCloudRetry = 0;
 async function personalWatch() {
   let delay = 450;
   try {
@@ -605,7 +612,13 @@ async function personalWatch() {
       if (result) { personalPeer = peer; personalRevision = event.version; acknowledgedWrites = writes; }
       else delay = 4000;
     }
-  } catch { delay = 4000; }
+  } catch {
+    delay = 4000;
+    if (Date.now() >= nextCloudRetry && Store.get("sync_online", "0") === "1" && Cloud.isConnected()) {
+      nextCloudRetry = Date.now() + 60000;
+      await Cloud.syncNow();
+    }
+  }
   finally { setTimeout(personalWatch, delay); }
 }
 setTimeout(personalWatch, 2500);

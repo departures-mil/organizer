@@ -13,6 +13,8 @@ yazılmaz. Yerel ağdan gelen değişiklikler buluta da gönderilmek üzere işa
 Anahtar: bilgisayardaki 6 haneli eşleme kodu, ya da iki cihaz aynı bulut hesabına bağlıysa hesaptan
 türetilen anahtar (o zaman kod sorulmaz).
 """
+import ssl
+from .lan_identity import server_identity
 import base64
 import hashlib
 import json
@@ -144,6 +146,7 @@ class LanServer(QObject):
         self.db = db
         self.data_dir = db.data_dir
         self.record_revision = RecordRevision(db.path, SYNC_TABLES, "mtime, deleted")
+        self.identity = ""
         self.httpd = None
         self.udp = None
         self.error = ""
@@ -197,6 +200,11 @@ class LanServer(QObject):
         server = self
 
         class Handler(BaseHTTPRequestHandler):
+            def setup(self):
+                self.request.settimeout(15)
+                self.request = context.wrap_socket(self.request, server_side=True)
+                super().setup()
+
             protocol_version = "HTTP/1.1"
 
             def log_message(self, *a):
@@ -245,6 +253,7 @@ class LanServer(QObject):
                 self._send(200, out)
 
         try:
+            context, self.identity = server_identity(self.data_dir)
             self.httpd = ThreadingHTTPServer(("0.0.0.0", HTTP_PORT), Handler)
             self.httpd.daemon_threads = True
         except OSError as e:
@@ -394,11 +403,15 @@ def discover(timeout=1.6):
     return list(found.values())
 
 
-def _post(host, port, path, body, timeout=60):
-    req = urllib.request.Request(f"http://{host}:{port}{path}", data=json.dumps(body).encode(), method="POST",
+def _post(host, port, path, body, context, timeout=60):
+    req = urllib.request.Request(f"https://{host}:{port}{path}", data=json.dumps(body).encode(), method="POST",
                                  headers={"Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        class LocalOnly(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *args):
+                return None
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), LocalOnly(), urllib.request.HTTPSHandler(context=context))
+        with opener.open(req, timeout=timeout) as r:
             return json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         raise LanError("key" if e.code == 401 else "server", str(e.code))
@@ -409,9 +422,17 @@ def _post(host, port, path, body, timeout=60):
 def sync_with(db: Database, host, port, key, progress=None):
     """Bu bilgisayarı yerel ağdaki başka bir Organizer bilgisayarıyla eşitler. {received, sent, photos}"""
     say = progress or (lambda *_: None)
+    anchor = db.get_setting(f"lan_cert_{host}:{port}")
+    if not anchor:
+        raise LanError("identity", "TLS")
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.check_hostname = False  # Exact peer-specific trust anchor
+    context.load_verify_locations(cadata=base64.b64decode(anchor, validate=True))
+    def post(path, body):
+        return _post(host, port, path, body, context)
     say("sync")
     have = db.photo_names() & referenced_photos(db)
-    res = _post(host, port, "/organizer/lan/sync", {"key": key, "device": device_name(),
+    res = post("/organizer/lan/sync", {"key": key, "device": device_name(),
                                                      "records": db.all_records(), "have": sorted(have)})
     lan_backup(db)
     received = merge(db, res.get("records"))
@@ -420,14 +441,14 @@ def sync_with(db: Database, host, port, key, progress=None):
         f = db.photos_dir / Path(name).name
         if f.is_file():
             say("photo_up", name)
-            _post(host, port, "/organizer/lan/upload", {"key": key, "name": f.name,
+            post("/organizer/lan/upload", {"key": key, "name": f.name,
                                                          "data": base64.b64encode(f.read_bytes()).decode()})
             sent += 1
     theirs = set(res.get("have") or [])
     photos = 0
     for name in sorted((referenced_photos(db) - db.photo_names()) & theirs):
         say("photo_down", name)
-        r = _post(host, port, "/organizer/lan/photo", {"key": key, "name": name})
+        r = post("/organizer/lan/photo", {"key": key, "name": name})
         if r.get("data"):
             (db.photos_dir / Path(name).name).write_bytes(base64.b64decode(r["data"]))
             photos += 1

@@ -2,7 +2,7 @@
  * tarih, not), sınıflandırma ağaçları, arama, sıralama, toplu taşıma/silme, ustalar ve dükkanlar, ayarlar, yedek, bulut. */
 "use strict";
 
-const APP_VERSION = "2.3.9";   // semver (2.2.0'dan beri ekranda da aynı); eski 2.1.0.x güncelleyicileri bunu "daha yeni" görür
+const APP_VERSION = "2.3.10";   // semver (2.2.0'dan beri ekranda da aynı); eski 2.1.0.x güncelleyicileri bunu "daha yeni" görür
 function goster(v) {
   const p = String(v === undefined ? APP_VERSION : (v || "")).trim().split(".").filter(x => x !== "");
   if (!p.length) return "";
@@ -1342,6 +1342,8 @@ const SettingsPage = {
     draw();
     cards.push(el("div.card.section", null, [
       el("h3", { text: t("☁  Bulut hesabı (Firebase)") }), status,
+      el("label", null, [el("input", { type: "checkbox", checked: Store.get("sync_online", "0") === "1",
+        onchange: e => Store.set("sync_online", e.target.checked ? "1" : "0") }), t("Firebase üzerinden eşitle")]),
       el("div.hrow", { style: { marginTop: "10px" } }, [acc, sync]),
     ]));
     // ---- v.1.0.8: internet yokken aynı modem / Wi-Fi üzerinden bilgisayarla eşitleme

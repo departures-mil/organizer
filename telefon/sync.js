@@ -402,7 +402,7 @@ const Cloud = {
   },
 
   async syncNow() {
-    if (!this.isConnected() || this.busy) return null;
+    if (Store.get("sync_online", "0") !== "1" || !this.isConnected() || this.busy) return null;
     this.busy = true;
     this.emit();
     let result = null, netFail = false;

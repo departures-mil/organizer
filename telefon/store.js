@@ -192,6 +192,7 @@ const Store = {
     recs = Array.isArray(recs) ? recs : [recs];
     for (const r of recs) this.t[table].set(r.uid, r);
     await this._put(table, recs);
+    if (typeof personalWrites !== "undefined") personalWrites++;
     this.changed(table);
   },
 

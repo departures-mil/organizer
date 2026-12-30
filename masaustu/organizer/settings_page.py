@@ -344,6 +344,11 @@ class SettingsPage(QScrollArea):
         c.add(hbox(self.account_btn, self.sync_btn, None), 12)
         c.add(label(t("Kayıtlar eşitlenirken hiçbir kayıt silinmez ya da üstüne yazılmaz: başka cihazda silinen kayıt "
                       "bu cihazda Arşiv'e alınır, çakışmada eski hal çakışma yedeğine kaydedilir."), "field-hint", wrap=True), 12)
+        from PySide6.QtWidgets import QCheckBox
+        online = QCheckBox(t("Firebase üzerinden eşitle"))
+        online.setChecked(self.db.get_setting("sync_online", "0") == "1")
+        online.toggled.connect(lambda value: self.db.set_setting("sync_online", "1" if value else "0"))
+        c.add(online, 8)
         self.sync.state_changed.connect(self._cloud_state)
         self._cloud_state()
         return c
@@ -364,6 +369,10 @@ class SettingsPage(QScrollArea):
         self.lan_status = label("", "muted", wrap=True)
         self.lan_status.setTextInteractionFlags(Qt.TextSelectableByMouse)
         c.add(self.lan_status, 6)
+        from PySide6.QtWidgets import QApplication
+        copy_identity = QPushButton(t("TLS sertifikasını kopyala"))
+        copy_identity.clicked.connect(lambda: QApplication.clipboard().setText(lan.identity))
+        c.add(copy_identity, 6)
         self.lan_code = QLabel()
         self.lan_code.setStyleSheet("font-size: 20px; font-weight: 700; letter-spacing: 3px;")
         self.lan_code.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -705,6 +714,11 @@ class SettingsPage(QScrollArea):
                     return
                 f = found[labels.index(choice)]
                 host, port, name = f["host"], f["port"], f["name"]
+        if not self.db.get_setting(f"lan_cert_{host}:{port}"):
+            cert, ok = QInputDialog.getText(self, "TLS", t("Karşı cihazın Ayarlar bölümündeki TLS sertifikasını girin"))
+            if not ok or not cert.strip():
+                return
+            self.db.set_setting(f"lan_cert_{host}:{port}", cert.strip())
         key = self.db.get_setting(f"lan_key_{host}") or L.uid_key(self.db.get_setting("fb_uid"))
         if not key:
             key = self._ask_code(name)
