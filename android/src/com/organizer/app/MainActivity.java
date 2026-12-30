@@ -572,7 +572,7 @@ public class MainActivity extends Activity {
     String post(String anchor, String url, String body) {
         HttpURLConnection c = null;
         try {
-            java.security.cert.Certificate peer = java.security.cert.CertificateFactory.getInstance("X.509")
+            final java.security.cert.Certificate peer = java.security.cert.CertificateFactory.getInstance("X.509")
                 .generateCertificate(new java.io.ByteArrayInputStream(Base64.decode(anchor, Base64.DEFAULT)));
             java.security.KeyStore trust = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType());
             trust.load(null, null);
@@ -585,9 +585,11 @@ public class MainActivity extends Activity {
             javax.net.ssl.HttpsURLConnection secure = (javax.net.ssl.HttpsURLConnection)
                 new URL(url).openConnection(java.net.Proxy.NO_PROXY);
             secure.setSSLSocketFactory(tls.getSocketFactory());
-            secure.setHostnameVerifier((hostname, session) -> {
-                try { return peer.equals(session.getPeerCertificates()[0]); }
-                catch (javax.net.ssl.SSLPeerUnverifiedException e) { return false; }
+            secure.setHostnameVerifier(new javax.net.ssl.HostnameVerifier() {
+                @Override public boolean verify(String hostname, javax.net.ssl.SSLSession session) {
+                    try { return peer.equals(session.getPeerCertificates()[0]); }
+                    catch (javax.net.ssl.SSLPeerUnverifiedException e) { return false; }
+                }
             });
             secure.setInstanceFollowRedirects(false);
             c = secure;
