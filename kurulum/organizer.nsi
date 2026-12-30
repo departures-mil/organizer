@@ -76,6 +76,7 @@ Section "Install"
   WriteRegDWORD HKCU "${UNKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNKEY}" "NoRepair" 1
   ; Kurulumdan sonra programı aç (tek tık kurulum; güncellemede de program yeniden açılır)
+  IfSilent +2
   Exec '"$INSTDIR\${EXE}"'
 SectionEnd
 

@@ -63,7 +63,7 @@ jobs:
       - run: pip install -q "PySide6>=6.8,<7" pyinstaller cryptography
       - name: PyInstaller (one-dir)
         shell: bash
-        run: cd masaustu && pyinstaller --noconfirm --clean organizer.spec && ls dist/Organizer
+        run: cd masaustu && python -m PyInstaller --noconfirm --clean organizer.spec && ls dist/Organizer
       - name: win-app (fcpack zip) + NSIS kurulum
         shell: pwsh
         run: |
@@ -92,12 +92,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'makensis başarısız' }
           Get-ChildItem release | Format-Table Name, Length
           Get-FileHash release\* -Algorithm SHA256 | Format-Table Hash, Path
-      - name: Kurulu programın açılış denetimi (dist klasöründen, 15 sn)
+      - name: Sessiz kurulum ve yalıtılmış açılış denetimi
         shell: pwsh
         run: |
           $env:ORGANIZER_DATA = "$env:RUNNER_TEMP\organizer-veri"
           New-Item -ItemType Directory -Force $env:ORGANIZER_DATA | Out-Null
-          $p = Start-Process masaustu\dist\Organizer\Organizer.exe -PassThru
+          $v = "${{ steps.ver.outputs.version }}"
+          $setup = Resolve-Path "release/Organizer-Setup-$v.exe"
+          $installed = Join-Path $env:RUNNER_TEMP "OrganizerInstalled"
+          $result = Start-Process $setup -ArgumentList "/S /D=$installed" -PassThru -Wait -WindowStyle Hidden
+          if ($result.ExitCode -ne 0) { throw "NSIS: $($result.ExitCode)" }
+          $version = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Organizer').DisplayVersion
+          if ($version -ne $v) { throw "Kurulu sürüm $version" }
+          $exe = Join-Path $installed "Organizer.exe"
+          if ((Get-FileHash $exe).Hash -ne (Get-FileHash masaustu/dist/Organizer/Organizer.exe).Hash) { throw "Kurulu EXE farklı" }
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $p = Start-Process $exe -PassThru -WindowStyle Hidden
           Start-Sleep 15
           if ($p.HasExited) { Get-Content "$env:ORGANIZER_DATA\hata-kaydi.txt" -ErrorAction SilentlyContinue; Get-Content "$env:ORGANIZER_DATA\fccore\cokme-yerel.log" -ErrorAction SilentlyContinue; throw "program açılmadı (çıkış $($p.ExitCode))" }
           Stop-Process -Id $p.Id -Force
