@@ -103,17 +103,17 @@ def translate(text, dst, src=None, allow_online=True):
     from fccore import storage
     from . import windows_model, zeka
     if storage.get("vscode.model") is not None:
-        selected = windows_model.config()
-        if selected and (allow_online or selected["model"] == "vscode-local" or storage.get("update.localOnly", False)):
+        selected = windows_model.config("translation")
+        if selected:
             try:
-                return zeka.translate(text, src, dst), "ai"
+                return zeka.translate(text, src, dst, allow_online=allow_online), "ai"
             except zeka.AiError:
                 pass
         return offline(text, src, dst)[0], "offline"
     if allow_online:
         if zeka.cfg():
             try:
-                return zeka.translate(text, src, dst), "ai"
+                return zeka.translate(text, src, dst, allow_online=allow_online), "ai"
             except zeka.AiError:
                 pass
         try:

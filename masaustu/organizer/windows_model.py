@@ -45,8 +45,10 @@ def credential(provider, account, value=""):
     return protect(file.read_bytes(), False).decode() if file.exists() else ""
 
 
-def config():
-    model = storage.get("vscode.model", "")
+def config(feature="model"):
+    model = storage.get("vscode." + feature, storage.get("vscode.model", ""))
+    if feature == "photo" and model in MODELS and not model.startswith("Qwen"):
+        model = "vscode-local"
     if model not in (*MODELS, "vscode-local"):
         return None
     return {"provider":"vscode", "model":model}
@@ -57,17 +59,21 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def complete(messages, visual=False):
-    model = config()["model"]
+def complete(messages, visual=False, feature="model", allow_online=True):
+    model = config(feature)["model"]
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     def post(base, name, key=""):
         headers = {"Content-Type":"application/json"}
         if key:
             headers["Authorization"] = "Bearer " + key
-        req = urllib.request.Request(base + "/chat/completions", json.dumps({"model":name,"messages":messages}).encode(), headers)
+        req = urllib.request.Request(base + "/chat/completions", json.dumps({"model":name,"messages":messages,"max_tokens":900}).encode(), headers)
         with opener.open(req, timeout=35) as response:
-            return json.load(response)["choices"][0]["message"]["content"]
-    if model in MODELS and (not visual or model.startswith("Qwen")) and not storage.get("update.localOnly", False):
+            answer = json.load(response)["choices"][0]["message"]["content"]
+        if not isinstance(answer, str) or not answer.strip():
+            raise ValueError("Empty model response")
+        storage.set("vscode.lastModel", ("VS Code · " + base + " · " + name))
+        return answer
+    if allow_online and model in MODELS and (not visual or model.startswith("Qwen")) and not storage.get("update.localOnly", False):
         try:
             key = credential("api.blackrock.build", storage.get("vscode.account","default"))
             if key:
@@ -75,11 +81,14 @@ def complete(messages, visual=False):
         except (OSError, KeyError, ValueError, IndexError):
             pass
     with opener.open(LOCAL + "/models",timeout=3) as response:
-        models = [entry["id"] for entry in json.load(response)["data"]]
-    for name in models:
+        models = json.load(response)["data"]
+    models.sort(key=lambda entry: entry.get("status", {}).get("value") != "loaded")
+    for entry in models:
+        name = entry["id"]
+        modalities = entry.get("architecture", {}).get("input_modalities", [])
         if "embed" in name.lower() or "rerank" in name.lower():
             continue
-        if not visual or any(word in name.lower() for word in ("-vl","vision")):
+        if not visual or "image" in modalities or (not modalities and any(word in name.lower() for word in ("-vl","vision"))):
             return post(LOCAL,name)
     raise OSError("Compatible local model unavailable")
 
@@ -89,34 +98,42 @@ def card():
     from fccore import widgets as W
     c = W.Card("vscode-model","VS Code · DeepSeek / Qwen","sparkles",
                "Çevrimiçi model seçimi bu işlev için veri gönderimine izin verir. DeepSeek ve Qwen 4 için WireGuard tünelini açın.")
-    select = QComboBox()
-    select.addItem("Cihaz araçları","")
-    select.addItem("VS Code · 127.0.0.1:18234","vscode-local")
-    for model in MODELS:
-        select.addItem(model,model)
-    select.setCurrentIndex(max(0, select.findData(storage.get("vscode.model",""))))
+    selectors = {}
+    for feature, title in (("model", "Asistan"), ("translation", "Çeviri"), ("photo", "Fotoğraftan doldurma")):
+        select = QComboBox()
+        select.addItem("Cihaz araçları", "")
+        select.addItem("VS Code · 127.0.0.1:18234", "vscode-local")
+        for model in MODELS:
+            if feature != "photo" or model.startswith("Qwen"):
+                select.addItem(model, model)
+        saved = config(feature)
+        select.setCurrentIndex(max(0, select.findData(saved["model"] if saved else "")))
+        c.add(W.field(title, select))
+        selectors[feature] = select
     account = QLineEdit(storage.get("vscode.account","default"))
     key = QLineEdit()
     key.setEchoMode(QLineEdit.Password)
     def changed(*_):
         key.clear()
-        key.setEnabled(select.currentData() in MODELS)
+        key.setEnabled(any(box.currentData() in MODELS for box in selectors.values()))
     changed()
-    select.currentIndexChanged.connect(changed)
+    for box in selectors.values():
+        box.currentIndexChanged.connect(changed)
     account.textChanged.connect(lambda _: key.clear())
-    status = W.label("", "muted")
+    status = W.label(storage.get("vscode.lastModel", ""), "muted", wrap=True)
     def save():
         user = account.text().strip() or "default"
         try:
-            if key.text().strip() and select.currentData() in MODELS:
+            if key.text().strip() and any(box.currentData() in MODELS for box in selectors.values()):
                 credential("api.blackrock.build",user,key.text())
             storage.set("vscode.account",user)
-            storage.set("vscode.model",select.currentData())
+            for feature, box in selectors.items():
+                storage.set("vscode." + feature, box.currentData())
             key.clear()
             status.setText("✓")
         except OSError:
             status.setText("Windows anahtarı kaydedemedi.")
-    for title, widget in (("Model",select),("Hesap",account),("API key",key)):
+    for title, widget in (("Hesap",account),("API key",key)):
         c.add(W.field(title,widget))
     button = QPushButton("Kaydet")
     button.clicked.connect(save)

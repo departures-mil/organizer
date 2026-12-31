@@ -1,5 +1,5 @@
 {
-  "tr": "Cihaz içi kutu etiketi okuma kitaplıkları APK’ya dahil edildi. Çevrimdışı fotoğraftan doldurma kayıtlı kutunun yerini bulur.",
-  "en": "The APK includes the on-device box label reader. Offline photo fill identifies a saved location from its QR label.",
-  "ar": "تتضمن الحزمة قارئ ملصقات الصناديق على الجهاز. يمكن للملء من الصورة تحديد الموقع المحفوظ من رمز QR دون اتصال."
+  "tr": "Windows ayarlarında asistan, çeviri ve fotoğraftan doldurma için ayrı modeller seçilebilir. Fotoğraf listesi görüntü destekli hizmetleri gösterir.",
+  "en": "Select independent Windows models for the assistant, translation and inventory photo fill. Photo choices support image input.",
+  "ar": "اختر نماذج منفصلة في ويندوز للمساعد والترجمة وملء بيانات الأغراض من الصور."
 }

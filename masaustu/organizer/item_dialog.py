@@ -437,7 +437,7 @@ class ItemDialog(QDialog):
     def _ai_fill(self):
         from . import i18n, zeka
         from .ek_arayuz import ai_error_text, run_async
-        if not zeka.cfg():
+        if not zeka.cfg("photo"):
             self.ai_msg.setText(ai_error_text(zeka.AiError("nokey")))
             return
         entries = self.photos.entries()

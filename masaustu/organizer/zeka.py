@@ -33,8 +33,8 @@ class AiError(Exception):
 
 
 # ------------------------------------------------------------------ ayar
-def cfg():
-    selected = windows_model.config()
+def cfg(feature="model"):
+    selected = windows_model.config(feature)
     if selected:
         return selected
     try:
@@ -61,7 +61,8 @@ def set_cfg(provider, key, model="", account="default"):
     from fccore import storage
     if key.strip():
         windows_model.credential(provider, account, key)
-    storage.remove("vscode.model")
+    for feature in ("model","translation","photo"):
+        storage.remove("vscode." + feature)
     storage.set("ai", {"provider": provider, "account": account, "model": model.strip()})
 
 
@@ -72,9 +73,9 @@ def provider_info(pid):
 
 
 # ------------------------------------------------------------------ çağrı
-def call(prompt, image=None, mime="image/jpeg", max_tokens=900, conf=None):
+def call(prompt, image=None, mime="image/jpeg", max_tokens=900, conf=None, feature="model", allow_online=True):
     """Sağlayıcıya tek bir istek gönderir, metin cevabı döndürür. image: bayt dizisi (isteğe bağlı)."""
-    a = conf or cfg()
+    a = conf or cfg(feature)
     if not a:
         raise AiError("nokey")
     if a["provider"] == "vscode":
@@ -83,7 +84,7 @@ def call(prompt, image=None, mime="image/jpeg", max_tokens=900, conf=None):
             encoded = base64.b64encode(image).decode("ascii")
             content = [{"type":"text","text":prompt},{"type":"image_url","image_url":{"url":f"data:{mime};base64,{encoded}"}}]
         try:
-            return windows_model.complete([{"role":"user","content":content}], bool(image))
+            return windows_model.complete([{"role":"user","content":content}], bool(image), feature, allow_online)
         except Exception:
             raise AiError("net") from None
     pid, key = a["provider"], a["key"]
@@ -274,11 +275,11 @@ def suggest_from_photo(image_bytes, categories, locations, lang, mime="image/jpe
          "\"location\": a likely place from PLACES (exact text) or \"\", "
          f"\"notes\": one short line in {LANG_NAMES.get(lang, 'Türkçe')} with visible details (brand, size, colour, model)}}.\n"
          "CATEGORIES: " + json.dumps(categories, ensure_ascii=False) + "\nPLACES: " + json.dumps(locations, ensure_ascii=False))
-    out = _json_from(call(p, image=image_bytes, mime=mime, max_tokens=300)) or {}
+    out = _json_from(call(p, image=image_bytes, mime=mime, max_tokens=300, feature="photo")) or {}
     return {k: str(out.get(k) or "").strip() for k in ("name", "category", "location", "notes")}
 
 
-def translate(text, src, dst):
+def translate(text, src, dst, allow_online=True):
     p = (f"Translate the following home-inventory text from {LANG_NAMES.get(src, src)} to {LANG_NAMES.get(dst, dst)}. "
          "Keep numbers, sizes, brand and model names unchanged. Reply with the translation only.\n\n" + text)
-    return call(p, max_tokens=500)
+    return call(p, max_tokens=500, feature="translation", allow_online=allow_online)
