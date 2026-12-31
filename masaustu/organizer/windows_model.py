@@ -70,7 +70,10 @@ def complete(messages, visual=False, feature="model", allow_online=True):
         headers = {"Content-Type":"application/json"}
         if key:
             headers["Authorization"] = "Bearer " + key
-        req = urllib.request.Request(base + "/chat/completions", json.dumps({"model":name,"messages":messages,"max_tokens":900}).encode(), headers)
+        body = {"model": name, "messages": messages, "max_tokens": 900}
+        if base == LOCAL and name == "qwen3.5-9b":
+            body["chat_template_kwargs"] = {"enable_thinking": False}
+        req = urllib.request.Request(base + "/chat/completions", json.dumps(body).encode(), headers)
         with opener.open(req, timeout=35) as response:
             answer = json.load(response)["choices"][0]["message"]["content"]
         if not isinstance(answer, str) or not answer.strip():
