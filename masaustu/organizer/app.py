@@ -26,6 +26,7 @@ LOCALES = {
 
 # "Bu sürümde neler yeni" (güncellemeden sonraki ilk açılış; latest.json notları yoksa bunlar gösterilir)
 NEWS = {
+    "2.3.11": {'tr': 'Telefonda asistan, çeviri ve fotoğraf önerileri için VS Code modeli seçimi ve cihaz içi seçenekler.', 'en': 'Choose a VS Code model for phone assistant, translation and photo suggestions, with on-device assistant and dictionary fallback.', 'ar': 'اختر نموذج VS Code للمساعد والترجمة واقتراحات الصور، مع المساعد والقاموس على الجهاز عند عدم الاتصال.'},
     "2.3.10": {'tr': 'Windows ve Android arasında Wi-Fi eşitlemesi için karşı bilgisayarın TLS sertifikasını Ayarlar bölümünden eşleyin. Firebase eşitlemesini cihaz bazında açabilirsiniz.', 'en': 'Pair the computer’s TLS certificate in Settings for Wi-Fi sync between Windows and Android. Enable Firebase sync separately on each device.', 'ar': 'أدخل شهادة TLS للحاسوب في الإعدادات للمزامنة عبر واي فاي بين ويندوز وأندرويد. يمكنك تفعيل مزامنة Firebase لكل جهاز على حدة.'},
     "2.3.9": {
         "tr": "Ad, not, kategori ve yerden arayın, sonuçtan kutuyu açın. Android'de hızlı eşya ekleyin. Eşitleme ve doğrulanmış yedek durumunu görün, çakışan kayıtları karşılaştırın.",

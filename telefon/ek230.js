@@ -373,7 +373,7 @@ const Ceviri = {
     if (!text || src === dst) return [text, "offline"];
     if (navigator.onLine !== false) {
       if (Zeka.cfg()) { try { return [await Zeka.translate(text, src, dst), "ai"]; } catch (e) { /* sözlüğe düş */ } }
-      try { return [await this.web(text, src, dst), "web"]; } catch (e) { /* sözlüğe düş */ }
+      if (!window.Native) try { return [await this.web(text, src, dst), "web"]; } catch (e) { /* sözlüğe düş */ }
     }
     return [this.offline(text, src, dst), "offline"];
   },
@@ -407,9 +407,13 @@ const Zeka = {
     ["groq", "Groq", "llama-3.3-70b-versatile", "meta-llama/llama-4-scout-17b-16e-instruct", "https://console.groq.com/keys"]],
   LANGS: { tr: "Türkçe", en: "English", ar: "العربية" },
   raw() { try { return FC.storage.get("ai", null) || {}; } catch (e) { return {}; } },
-  cfg() { const a = this.raw(); return a.key && this.PROVIDERS.some(p => p[0] === a.provider) ? a : null; },
+  cfg() { if (window.Native) return MobileModel.available(false) ? {provider:"vscode",model:MobileModel.selection().id} : null; const a = this.raw(); return a.key && this.PROVIDERS.some(p => p[0] === a.provider) ? a : null; },
   info(pid) { return this.PROVIDERS.find(p => p[0] === pid) || this.PROVIDERS[0]; },
   async call(prompt, imageB64, mime, maxTokens) {
+    if (window.Native) {
+      const content = imageB64 ? [{type:'text', text:prompt}, {type:'image_url', image_url:{url:'data:' + (mime || 'image/jpeg') + ';base64,' + imageB64}}] : prompt;
+      return MobileModel.request([{role:'user', content}], !!imageB64);
+    }
     const a = this.cfg();
     if (!a) throw Object.assign(new Error("nokey"), { kind: "nokey" });
     const info = this.info(a.provider), model = a.model || (imageB64 ? info[3] : info[2]);
@@ -524,7 +528,7 @@ function askPage(initial) {
   const mode = el("div.hint");
   const draw = () => {
     const c = Zeka.cfg();
-    mode.textContent = c ? t("Çevrim içi: {p} (kendi anahtarınızla). İnternet yoksa cihazdaki kayıtlardan cevaplanır.", { p: Zeka.info(c.provider)[1] })
+    mode.textContent = c ? t("Çevrim içi: {p} (kendi anahtarınızla). İnternet yoksa cihazdaki kayıtlardan cevaplanır.", { p: c.model || Zeka.info(c.provider)[1] })
       : t("Çevrim dışı cevap (cihazdaki kayıtlardan). Daha akıllı cevaplar için Ayarlar → Yapay zeka bölümüne kendi ücretsiz anahtarınızı girin.");
   };
   const go = async () => {
@@ -562,6 +566,14 @@ function askPage(initial) {
 }
 
 function aiCard() {
+  if (window.Native) {
+    const notice = {
+      tr:'Seçtiğiniz model asistan sorularını ve envanter listesini, çeviri metnini, seçilen fotoğrafı ve kullanım sayılarını işleyebilir. Fotoğraf için Qwen seçin.',
+      en:'Allow the selected model to process assistant questions and inventory records, translation text, selected photos and usage counts. Choose Qwen for photos.',
+      ar:'اسمح للنموذج المحدد بمعالجة أسئلة المساعد وقائمة الجرد ونصوص الترجمة والصور المحددة وإحصاءات الاستخدام. اختر Qwen للصور.'
+    };
+    return MobileModel.card(notice[I18N.lang] || notice.en, false);
+  }
   const raw = Zeka.raw();
   const prov = el("select.in", null, Zeka.PROVIDERS.map(p => el("option", { value: p[0], text: p[1] })));
   prov.value = raw.provider || "gemini";

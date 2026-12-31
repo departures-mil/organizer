@@ -275,6 +275,17 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------ JavaScript köprüsü
     class Native {
+        @JavascriptInterface public boolean modelKeySave(String account, String key) {
+            return ModelCredentials.save(MainActivity.this, account, key);
+        }
+        @JavascriptInterface public boolean modelKeyHas(String account) {
+            return ModelCredentials.has(MainActivity.this, account);
+        }
+        @JavascriptInterface public void modelRequest(String id, String account, String body) {
+            ModelRequest.send(web, id, account, body);
+        }
+
+
         @JavascriptInterface
         public void copy(String text) {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);

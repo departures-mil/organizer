@@ -13,7 +13,7 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
     if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
     r.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
   }).listen(0, '127.0.0.1', () => res(s)); });
-  const browser = await pw.chromium.launch();
+  const browser = await pw.chromium.launch(process.env.CHROME ? {executablePath:process.env.CHROME} : {});
   const p = await browser.newPage({ viewport: { width: 412, height: 860 } });
   const errors = [];
   p.on('pageerror', e => errors.push(e.message));
@@ -159,6 +159,24 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
   await prompt.getByRole('button', { name: 'Şimdi güncelle' }).click();
   await android.waitForFunction(() => FC.updater.state().status === 'done');
   assert.strictEqual(await prompt.count(), 0);
+  const routing = await p.evaluate(async () => {
+    const sent = [];
+    window.Native = {
+      modelKeyHas: () => true,
+      modelRequest(id, account, body) {
+        sent.push(JSON.parse(body));
+        window.mobileModelResult(id, JSON.stringify({choices:[{message:{content:'synthetic reply'}}]}));
+      }
+    };
+    localStorage.setItem('mobileModel.selection', 'Qwen-4-35B-A3B-Abliterated');
+    const reply = await Zeka.call('synthetic question');
+    localStorage.setItem('mobileModel.selection', 'DeepSeek-V4.1-Flash-1214-UNCENSORED');
+    let rejected = false;
+    try { await Zeka.call('synthetic photo', 'AA=='); } catch (_) { rejected = true; }
+    localStorage.removeItem('mobileModel.selection');
+    return {reply, rejected, calls:sent.length, offline:!Zeka.cfg()};
+  });
+  assert.deepStrictEqual(routing, {reply:'synthetic reply',rejected:true,calls:1,offline:true});
   await browser.close(); srv.close();
   console.log('telefon testi: TAMAM');
 })().catch(e => { console.error(e); process.exit(1); });

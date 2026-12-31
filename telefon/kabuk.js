@@ -165,7 +165,7 @@
         if (FC.storage.get('whatsnew.seen', null) == null) FC.storage.set('whatsnew.seen', '2.1.0');
       }
       FC.look.apply();
-      FC.init({ app: APP, repo: REPO, version: APP_VERSION, channel: FC.host.kind === 'android' ? 'android' : undefined,
+      FC.init({ app: APP, repo: REPO, agent: window.Native ? MobileModel.agent(APP) : undefined, version: APP_VERSION, channel: FC.host.kind === 'android' ? 'android' : undefined,
         announcements: true, onboarding: ob() });
       if (I18N.lang !== FC.i18n.lang()) { I18N.setLanguage(FC.i18n.lang()); Store.set('language', FC.i18n.lang()); }
       FC.i18n.onChange(function (l) { App.changeLanguage(l); });
