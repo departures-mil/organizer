@@ -177,6 +177,27 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
     return {reply, rejected, calls:sent.length, offline:!Zeka.cfg()};
   });
   assert.deepStrictEqual(routing, {reply:'synthetic reply',rejected:true,calls:1,offline:true});
+  const photoPage = await browser.newPage();
+  await photoPage.route(/^https:/, r => r.abort());
+  await photoPage.addInitScript(() => localStorage.setItem('fc.onboarding.done', 'true'));
+  await photoPage.goto(appUrl);
+  await photoPage.waitForFunction(() => document.querySelector('#tbHost .org-eye'));
+  const label = await photoPage.evaluate(async () => {
+    const uid = await Store.addNode('locations','Synthetic Shelf','');
+    const qr = qrcode(0,'M'); qr.addData(boxQrPrefix + uid); qr.make();
+    const div = document.createElement('div'); div.innerHTML = qr.createImgTag(6,20);
+    const bytes = await (await fetch(div.querySelector('img').src)).blob();
+    const file = new File([bytes],'synthetic.gif',{type:'image/gif'});
+    if ((await readBoxPhoto(file)) !== boxQrPrefix + uid) throw Error('box reader failed');
+    window.Native = {modelKeyHas:()=>false};
+    PhotoInput.pick = cb => cb([file]);
+    itemForm();
+    return Store.treePaths('locations').get(uid);
+  });
+  await photoPage.getByRole('button',{name:/Galeriden seç/}).first().click();
+  await photoPage.getByRole('button',{name:/Fotoğraftan doldur/}).click();
+  await photoPage.waitForFunction(label => document.body.innerText.includes(label) && document.body.innerText.includes('Dolduruldu'), label);
+  console.log('Offline QR photo fill passed');
   await browser.close(); srv.close();
   console.log('telefon testi: TAMAM');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -1,5 +1,5 @@
 {
-  "tr": "Windows ayarlarında mevcut yapay zekâ işlevleri için VS Code modeli ve hesap seçimi eklendi. Anahtarları Windows korur.",
-  "en": "Choose a VS Code model and account for existing Windows AI features in Settings. Windows protects saved credentials.",
-  "ar": "اختر نموذج VS Code والحساب لميزات الذكاء الاصطناعي الحالية في إعدادات ويندوز. يحمي ويندوز المفاتيح المحفوظة."
+  "tr": "Cihaz içi kutu etiketi okuma kitaplıkları APK’ya dahil edildi. Çevrimdışı fotoğraftan doldurma kayıtlı kutunun yerini bulur.",
+  "en": "The APK includes the on-device box label reader. Offline photo fill identifies a saved location from its QR label.",
+  "ar": "تتضمن الحزمة قارئ ملصقات الصناديق على الجهاز. يمكن للملء من الصورة تحديد الموقع المحفوظ من رمز QR دون اتصال."
 }
