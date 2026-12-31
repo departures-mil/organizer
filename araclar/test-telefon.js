@@ -174,9 +174,14 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
     let rejected = false;
     try { await Zeka.call('synthetic photo', 'AA=='); } catch (_) { rejected = true; }
     localStorage.removeItem('mobileModel.selection');
-    return {reply, rejected, calls:sent.length, offline:!Zeka.cfg()};
+    const offline = !Zeka.cfg();
+    localStorage.setItem('mobileModel.allowOnline.mobileModel.selection', 'yes');
+    await Zeka.call('Synthetic book');
+    await Zeka.call('Synthetic cover', 'AA==');
+    await Zeka.call('Synthetic book');
+    return {reply, rejected, models:sent.map(call => call.model), offline};
   });
-  assert.deepStrictEqual(routing, {reply:'synthetic reply',rejected:true,calls:1,offline:true});
+  assert.deepStrictEqual(routing, {reply:'synthetic reply',rejected:true,models:['Qwen-4-35B-A3B-Abliterated','DeepSeek-V4.1-Flash-1214-UNCENSORED','Qwen-4-35B-A3B-Abliterated','DeepSeek-V4.1-Flash-1214-UNCENSORED'],offline:true});
   const photoPage = await browser.newPage();
   await photoPage.route(/^https:/, r => r.abort());
   await photoPage.addInitScript(() => localStorage.setItem('fc.onboarding.done', 'true'));

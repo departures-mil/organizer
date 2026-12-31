@@ -46,9 +46,11 @@ def credential(provider, account, value=""):
 
 
 def config(feature="model"):
-    model = storage.get("vscode." + feature, storage.get("vscode.model", MODELS[0]))
+    model = storage.get("vscode." + feature, storage.get("vscode.model", "auto"))
     if storage.get("vscode." + feature) is None and storage.get("vscode.model") is None and (storage.get("ai") or {}).get("provider"):
         return None
+    if model == "auto":
+        model = MODELS[1] if feature == "photo" else MODELS[0]
     if feature == "photo" and model in MODELS and not model.startswith("Qwen"):
         model = MODELS[1]
     if model not in (*MODELS, "vscode-local"):
@@ -76,7 +78,7 @@ def complete(messages, visual=False, feature="model", allow_online=True):
         storage.set("vscode.lastModel", ("VS Code · " + base + " · " + name))
         return answer
     saved = storage.get("vscode." + feature, storage.get("vscode.model"))
-    consent = saved in (MODELS[1:] if visual else MODELS)
+    consent = saved == "auto" or saved in (MODELS[1:] if visual else MODELS)
     if allow_online and consent and model in MODELS and (not visual or model.startswith("Qwen")) and not storage.get("update.localOnly", False):
         try:
             key = credential("api.blackrock.build", storage.get("vscode.account","default"))
@@ -107,13 +109,14 @@ def card():
     selectors = {}
     for feature, title in (("model", "Asistan"), ("translation", "Çeviri"), ("photo", "Fotoğraftan doldurma")):
         select = QComboBox()
+        select.addItem("Otomatik · " + (MODELS[1] if feature == "photo" else MODELS[0]), "auto")
         select.addItem("Cihaz araçları", "")
         select.addItem("VS Code · 127.0.0.1:18234", "vscode-local")
         for model in MODELS:
             if feature != "photo" or model.startswith("Qwen"):
                 select.addItem(model, model)
-        saved = config(feature)
-        select.setCurrentIndex(max(0, select.findData(saved["model"] if saved else "")))
+        saved = storage.get("vscode." + feature, storage.get("vscode.model", "auto"))
+        select.setCurrentIndex(max(0, select.findData(saved)))
         c.add(W.field(title, select))
         selectors[feature] = select
     account = QLineEdit(storage.get("vscode.account","default"))
@@ -121,7 +124,7 @@ def card():
     key.setEchoMode(QLineEdit.Password)
     def changed(*_):
         key.clear()
-        key.setEnabled(any(box.currentData() in MODELS for box in selectors.values()))
+        key.setEnabled(any(box.currentData() in (*MODELS, "auto") for box in selectors.values()))
     changed()
     for box in selectors.values():
         box.currentIndexChanged.connect(changed)
@@ -130,7 +133,7 @@ def card():
     def save():
         user = account.text().strip() or "default"
         try:
-            if key.text().strip() and any(box.currentData() in MODELS for box in selectors.values()):
+            if key.text().strip() and any(box.currentData() in (*MODELS, "auto") for box in selectors.values()):
                 credential("api.blackrock.build",user,key.text())
             storage.set("vscode.account",user)
             for feature, box in selectors.items():

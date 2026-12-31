@@ -23,7 +23,7 @@
   }
   function onlineAllowed(visual) {
     const saved = localStorage.getItem('mobileModel.selection');
-    const consent = localStorage.getItem('mobileModel.allowOnline.' + 'mobileModel.selection');
+    const consent = localStorage.getItem('mobileModel.allowOnline.mobileModel.selection');
     if (consent === 'yes' || consent === 'no') return consent === 'yes';
     return models.some(m => m.id === saved && m.id !== 'vscode-local' && (!visual || m.vision));
   }
@@ -48,11 +48,12 @@
     select.onchange = () => {
       input.value = ''; input.disabled = !select.value;
       localStorage.setItem('mobileModel.selection', select.value);
+      permission.onchange();
     };
     input.onchange = () => { if (input.value.trim() && native().modelKeySave(account(), input.value.trim())) input.value = ''; };
     const permission = FC.ui.el('input', {type:'checkbox'});
     permission.checked = onlineAllowed(visual);
-    permission.onchange = () => localStorage.setItem('mobileModel.allowOnline.' + 'mobileModel.selection', permission.checked ? 'yes' : 'no');
+    permission.onchange = () => localStorage.setItem('mobileModel.allowOnline.mobileModel.selection', permission.checked ? 'yes' : 'no');
     const labels = {tr:'Bu işlev için çevrimiçi işlemeye izin ver',en:'Allow online processing for this feature',ar:'السماح بالمعالجة عبر الإنترنت لهذه الميزة'};
     box.append(select, login, input, FC.ui.el('label', null, [permission, labels[lang] || labels.en]));
     return box;
