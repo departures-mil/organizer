@@ -102,7 +102,7 @@ def translate(text, dst, src=None, allow_online=True):
         return text, "offline"
     from fccore import storage
     from . import windows_model, zeka
-    if storage.get("vscode.model") is not None:
+    if windows_model.config("translation") or storage.get("vscode.model") is not None:
         selected = windows_model.config("translation")
         if selected:
             try:

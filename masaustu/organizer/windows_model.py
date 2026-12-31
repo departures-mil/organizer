@@ -46,9 +46,11 @@ def credential(provider, account, value=""):
 
 
 def config(feature="model"):
-    model = storage.get("vscode." + feature, storage.get("vscode.model", ""))
+    model = storage.get("vscode." + feature, storage.get("vscode.model", MODELS[0]))
+    if storage.get("vscode." + feature) is None and storage.get("vscode.model") is None and (storage.get("ai") or {}).get("provider"):
+        return None
     if feature == "photo" and model in MODELS and not model.startswith("Qwen"):
-        model = "vscode-local"
+        model = MODELS[1]
     if model not in (*MODELS, "vscode-local"):
         return None
     return {"provider":"vscode", "model":model}
@@ -73,7 +75,9 @@ def complete(messages, visual=False, feature="model", allow_online=True):
             raise ValueError("Empty model response")
         storage.set("vscode.lastModel", ("VS Code · " + base + " · " + name))
         return answer
-    if allow_online and model in MODELS and (not visual or model.startswith("Qwen")) and not storage.get("update.localOnly", False):
+    saved = storage.get("vscode." + feature, storage.get("vscode.model"))
+    consent = saved in (MODELS[1:] if visual else MODELS)
+    if allow_online and consent and model in MODELS and (not visual or model.startswith("Qwen")) and not storage.get("update.localOnly", False):
         try:
             key = credential("api.blackrock.build", storage.get("vscode.account","default"))
             if key:
@@ -83,6 +87,8 @@ def complete(messages, visual=False, feature="model", allow_online=True):
     with opener.open(LOCAL + "/models",timeout=3) as response:
         models = json.load(response)["data"]
     models.sort(key=lambda entry: entry.get("status", {}).get("value") != "loaded")
+    if not visual:
+        models.sort(key=lambda entry: entry["id"] != "qwen3.5-9b")
     for entry in models:
         name = entry["id"]
         modalities = entry.get("architecture", {}).get("input_modalities", [])

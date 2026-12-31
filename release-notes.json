@@ -1,5 +1,5 @@
 {
-  "tr": "Windows ayarlarında asistan, çeviri ve fotoğraftan doldurma için ayrı modeller seçilebilir. Fotoğraf listesi görüntü destekli hizmetleri gösterir.",
-  "en": "Select independent Windows models for the assistant, translation and inventory photo fill. Photo choices support image input.",
-  "ar": "اختر نماذج منفصلة في ويندوز للمساعد والترجمة وملء بيانات الأغراض من الصور."
+  "tr": "Mevcut yapay zekâ işlevlerinde metin ve görsel için uygun varsayılan model seçilir. Açık cihaz tercihleri korunur.",
+  "en": "Existing AI features select the default model for text or images and retain explicit device preferences.",
+  "ar": "تختار ميزات الذكاء الاصطناعي الحالية النموذج الافتراضي للنصوص أو الصور وتحفظ تفضيلات الجهاز الصريحة."
 }
