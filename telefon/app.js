@@ -268,10 +268,10 @@ function openBoxCode(code) {
   ItemsPage.openLocation(uid);
 }
 
-async function decodeBoxPhoto(files) {
+async function readBoxPhoto(file) {
   let bitmap;
   try {
-    bitmap = await createImageBitmap(files[0]);
+    bitmap = await createImageBitmap(file);
     const scale = Math.min(1, 1500 / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(bitmap.width * scale));
@@ -280,13 +280,18 @@ async function decodeBoxPhoto(files) {
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     const image = context.getImageData(0, 0, canvas.width, canvas.height);
     const result = jsQR(image.data, image.width, image.height);
-    if (result) openBoxCode(result.data.trim());
-    else toast(t("Fotoğrafta QR kodu okunamadı."));
+    return result ? result.data.trim() : "";
   } catch {
-    toast(t("Fotoğrafta QR kodu okunamadı."));
+    return "";
   } finally {
     if (bitmap) bitmap.close();
   }
+}
+
+async function decodeBoxPhoto(files) {
+  const code = await readBoxPhoto(files[0]);
+  if (code) openBoxCode(code);
+  else toast(t("Fotoğrafta QR kodu okunamadı."));
 }
 
 function scanBox() {
@@ -854,12 +859,22 @@ function itemForm(uid, after, defaults) {
   const expiry = el("input.in", { type: "date", value: d ? d.expires_on || "" : "" });
   const aiMsg = el("div.hint");
   const aiFill = async () => {
-    if (!Zeka.cfg()) { aiMsg.textContent = Zeka.errorText({ kind: "nokey" }); return; }
     const first = pe.first();
     if (!first) { aiMsg.textContent = t("Önce bir fotoğraf ekleyin."); return; }
     aiMsg.textContent = t("Düşünüyor…");
     try {
-      const res = await Zeka.suggest(await first);
+      const photo = await first;
+      let res = null;
+      if (window.Native ? MobileModel.available(true) : Zeka.cfg()) {
+        try { res = await Zeka.suggest(photo); } catch (error) { /* Try the on-device box label reader. */ }
+      }
+      if (!res || !Object.values(res).some(Boolean)) {
+        const code = await readBoxPhoto(photo);
+        const uid = code.startsWith(boxQrPrefix) ? code.slice(boxQrPrefix.length) : "";
+        const location = uid && Store.treePaths("locations").get(uid);
+        if (!location) { aiMsg.textContent = t("Fotoğrafta QR kodu okunamadı."); return; }
+        res = { location };
+      }
       const filled = [];
       if (res.name && !name.value.trim()) { name.value = res.name; filled.push(t("ad")); } else if (res.name) filled.push(t("öneri: {x}", { x: res.name }));
       for (const [k, table] of [["category", "categories"], ["location", "locations"]]) {
