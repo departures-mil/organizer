@@ -335,7 +335,7 @@ const Ceviri = {
     const en = words.filter(w => this.index("en").has(w)).length;
     return en > tr ? "en" : "tr";
   },
-  offline(text, src, dst) {
+  offline(text, src, dst, strict = false) {
     if (src === dst) return text;
     const idx = this.index(src), j = { tr: 0, en: 1, ar: 2 }[dst];
     return String(text).split("\n").map(line => {
@@ -354,41 +354,82 @@ const Ceviri = {
             k += n;
           }
         }
-        if (!hit) k++;
+        if (!hit) {
+          if (!/^\d+$/.test(words[k][1]) && strict) throw new Error(t("Çeviri tamamlanamadı"));
+          k++;
+        }
       }
       return res.join("").replace(/\s{2,}/g, " ").trim();
     }).join("\n");
   },
   async web(text, src, dst) {
-    const r = await fetch("https://api.mymemory.translated.net/get?" + new URLSearchParams({ q: text.slice(0, 480), langpair: `${src}|${dst}` }));
+    if (new TextEncoder().encode(text).length > 500) throw new Error("MyMemory");
+    const r = await fetch("https://api.mymemory.translated.net/get?" + new URLSearchParams({ q: text, langpair: `${src}|${dst}` }), {signal: AbortSignal.timeout(12000)});
     const j = await r.json();
     const out = ((j.responseData || {}).translatedText || "").trim();
     if (!out || /MYMEMORY WARNING/i.test(out)) throw new Error(out || "web");
     return out;
   },
   /** → [çeviri, yol] · yol: ai | web | offline */
-  async translate(text, dst) {
+  async translate(text, dst, progress = () => {}) {
     text = String(text || "").trim();
     const src = this.detect(text);
     if (!text || src === dst) return [text, "offline"];
-    if (navigator.onLine !== false) {
-      if (Zeka.cfg()) { try { return [await Zeka.translate(text, src, dst), "ai"]; } catch (e) { /* sözlüğe düş */ } }
-      if (!window.Native) try { return [await this.web(text, src, dst), "web"]; } catch (e) { /* sözlüğe düş */ }
+    if (navigator.onLine !== false && !FC.storage.get("update.localOnly", false)) {
+      const cfg = Zeka.cfg();
+      if (cfg) {
+        let source = cfg.provider + " · " + (cfg.model || Zeka.info(cfg.provider)[2]) + " · online";
+        progress(source);
+        try {
+          const answer = await Zeka.translate(text, src, dst, model => { source = cfg.provider + " · " + model + " · online"; });
+          if (answer && answer.trim()) return [answer, source];
+        } catch (e) { /* Try the installed dictionary. */ }
+      }
     }
-    return [this.offline(text, src, dst), "offline"];
+    progress("Organizer sözlüğü · offline");
+    return [this.offline(text, src, dst, true), "Organizer sözlüğü · offline"];
   },
 };
 function translateButton(target) {
+  let checkpoint;
   return el("button.btn.tbtn", { type: "button", text: "🌐", title: t("Çevir (Türkçe · İngilizce · Arapça) — internet yoksa çevrim dışı sözlükle"),
     onclick: () => {
       if (!target.value.trim()) { toast(t("Önce çevrilecek metni yazın.")); return; }
       menu(t("Çevir"), [["tr", "Türkçe"], ["en", "English"], ["ar", "العربية"]].map(([c, n]) => [t("→ {x}", { x: n }), async () => {
-        toast(t("Düşünüyor…"));
-        const [out, how] = await Ceviri.translate(target.value, c);
+        const original = target.value;
+        if (!checkpoint || checkpoint.original !== original || checkpoint.lang !== c)
+          checkpoint = {original, lang:c, done:[]};
+        const saved = checkpoint.done;
+        const parts = original.split("\n");
+        const status = el("div.hint");
+        const dismiss = sheet(t("Çeviri"), close => el("div", null, [status,
+          el("button.btn", {text:t("İptal"), onclick:close})]));
+        try {
+          for (let i = saved.length; i < parts.length; i++) {
+            const progress = source => {
+              if (!status.isConnected) throw Error(t("İptal"));
+              status.textContent = (i + 1) + "/" + parts.length + " · " + source;
+            };
+            progress(t("Çeviri"));
+            const entry = parts[i].trim() ? await Ceviri.translate(parts[i], c, progress) : [parts[i], ""];
+            if (!status.isConnected) return;
+            saved.push(entry);
+          }
+        } catch (error) {
+          if (status.isConnected) status.textContent = t("Çeviri tamamlanamadı") + " · " + error.message;
+          return;
+        }
+        dismiss();
+        if (target.value !== original) return;
+        const counts = new Map();
+        for (const [, raw] of saved) {
+          const source = raw === "offline" ? "Aynı dil · offline" : raw;
+          if (source) counts.set(source, (counts.get(source) || 0) + 1);
+        }
+        const note = Array.from(counts, ([source, n]) => source + " × " + n).join(" · ");
         const box = el("textarea.in", { dir: c === "ar" ? "rtl" : "ltr" });
-        box.value = out;
-        const note = { ai: t("✦ Yapay zeka ile çevrildi"), web: t("🌐 Çevrim içi çeviri servisiyle çevrildi"),
-          offline: t("📖 Çevrim dışı sözlükle kelime kelime çevrildi (yaklaşık) — internet olunca daha iyi çeviri alınır") }[how];
+        box.value = saved.map(entry => entry[0]).join("\n");
+        checkpoint = null;
         sheet(t("Çeviri"), close => el("div", null, [el("div.hint", { text: note }), box, el("div.hrow", { style: { marginTop: "10px" } }, [
           el("button.btn.primary.grow", { text: t("Yerine yaz"), onclick: () => { target.value = box.value.trim(); close(); } }),
           el("button.btn.grow", { text: t("Altına ekle"), onclick: () => {
@@ -409,10 +450,10 @@ const Zeka = {
   raw() { try { return FC.storage.get("ai", null) || {}; } catch (e) { return {}; } },
   cfg() { if (window.Native) return MobileModel.available(false) ? {provider:"vscode",model:MobileModel.selection().id} : null; const a = this.raw(); return a.key && this.PROVIDERS.some(p => p[0] === a.provider) ? a : null; },
   info(pid) { return this.PROVIDERS.find(p => p[0] === pid) || this.PROVIDERS[0]; },
-  async call(prompt, imageB64, mime, maxTokens) {
+  async call(prompt, imageB64, mime, maxTokens, onResult) {
     if (window.Native) {
       const content = imageB64 ? [{type:'text', text:prompt}, {type:'image_url', image_url:{url:'data:' + (mime || 'image/jpeg') + ';base64,' + imageB64}}] : prompt;
-      return MobileModel.request([{role:'user', content}], !!imageB64);
+      return MobileModel.request([{role:'user', content}], !!imageB64, onResult);
     }
     const a = this.cfg();
     if (!a) throw Object.assign(new Error("nokey"), { kind: "nokey" });
@@ -442,7 +483,7 @@ const Zeka = {
     }
     try { if (FC.usage) FC.usage.count("ai." + a.provider); } catch (e) { /* sayaç isteğe bağlı */ }
     let r;
-    try { r = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) }); } catch (e) { throw Object.assign(new Error("net"), { kind: "net" }); }
+    try { r = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal:AbortSignal.timeout(25000) }); } catch (e) { throw Object.assign(new Error("net"), { kind: "net" }); }
     const txt = await r.text();
     if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status} ${txt.slice(0, 200)}`),
       { kind: r.status === 429 ? "limit" : [400, 401, 403].includes(r.status) && /key|auth|permission/i.test(txt) ? "auth" : "other", detail: txt.slice(0, 200) });
@@ -516,9 +557,9 @@ const Zeka = {
     const m = /\{[\s\S]*\}/.exec(txt);
     try { return JSON.parse(m ? m[0] : txt); } catch (e) { return {}; }
   },
-  translate(text, src, dst) {
+  translate(text, src, dst, onResult) {
     return this.call(`Translate the following home-inventory text from ${this.LANGS[src]} to ${this.LANGS[dst]}. Keep numbers, sizes, brand and model ` +
-      "names unchanged. Reply with the translation only.\n\n" + text, null, null, 500);
+      "names unchanged. Reply with the translation only.\n\n" + text, null, null, 500, onResult);
   },
 };
 

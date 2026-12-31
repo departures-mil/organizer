@@ -56,6 +56,28 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
     const enc = await ozbEncrypt(new TextEncoder().encode('merhaba'), 'pw');
     out.ozb = isOzb(enc) && new TextDecoder().decode(await ozbDecrypt(enc, 'pw'));
     try { await ozbDecrypt(enc, 'yanlis'); out.wrong = false; } catch (e) { out.wrong = e.kind; }
+    const oldCfg = Zeka.cfg, oldTranslate = Zeka.translate;
+    const localOnly = FC.storage.get("update.localOnly", false);
+    const trace = [];
+    let calls = 0;
+    try {
+      FC.storage.set("update.localOnly", false);
+      Zeka.cfg = () => ({provider:"test", model:"office-model"});
+      Zeka.translate = async () => {
+        if (++calls === 2) throw Error("synthetic outage");
+        return "screw";
+      };
+      out.routes = [];
+      for (let i = 0; i < 4; i++) {
+        if (i === 3) FC.storage.set("update.localOnly", true);
+        out.routes.push(await Ceviri.translate("vida", "en", name => trace.push(name)));
+      }
+      out.translationCalls = calls;
+    } finally {
+      FC.storage.set("update.localOnly", localOnly);
+      Zeka.cfg = oldCfg;
+      Zeka.translate = oldTranslate;
+    }
     out.tr = Ceviri.offline('Şarjlı matkap ve uç seti', 'tr', 'en');
     out.ask = Zeka.askOffline('Kışlık montlar nerede?', Store.listItems({})).join(' | ');
     // geri yükleme: hiçbir şey silinmez
@@ -94,6 +116,8 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
   assert.strictEqual(r.panel, 5, 'Ana sayfa kutucukları');
   assert.ok(r.xlsx, 'xlsx');
   assert.strictEqual(r.ozb, 'merhaba'); assert.strictEqual(r.wrong, 'wrong');
+  assert.strictEqual(r.translationCalls, 3);
+  assert.deepStrictEqual(r.routes, [["screw","test · office-model · online"], ["screw","Organizer sözlüğü · offline"], ["screw","test · office-model · online"], ["screw","Organizer sözlüğü · offline"]]);
   assert.strictEqual(r.tr, 'cordless drill and bit set');
   assert.ok(/Kışlık mont/.test(r.ask), 'Asistan: ' + r.ask);
   assert.strictEqual(r.restoreQty, 3); assert.ok(r.restoreKeeps, 'geri yükleme silmez'); assert.strictEqual(r.restoreLog, 'yedekten');

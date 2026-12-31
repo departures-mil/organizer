@@ -217,31 +217,73 @@ def translate_button(target_widget, parent):
     def text():
         return target_widget.toPlainText() if isinstance(target_widget, QPlainTextEdit) else target_widget.text()
 
+    checkpoints = {}
+
     def go(dst):
         src_text = text().strip()
         if not src_text:
             info(parent, t("Çevir"), t("Önce çevrilecek metni yazın."))
             return
         from . import ceviri
-        b.setEnabled(False)
-        b.setText("…")
-
-        def done(res):
-            try:
-                b.setEnabled(True)
-                b.setText("🌐")
-                TranslateResult(src_text, res[0], res[1], dst, target_widget, parent).exec()
-            except RuntimeError:
-                pass
-
-        def failed(e):
-            try:
-                b.setEnabled(True)
-                b.setText("🌐")
-                info(parent, t("Çevir"), str(e))
-            except RuntimeError:
-                pass
-        run_async(ceviri.translate, done, failed, src_text, dst)
+        from threading import Event
+        stopped = Event()
+        dialog = QDialog(parent)
+        dialog.setWindowTitle(t("Çeviri"))
+        lay = QVBoxLayout(dialog)
+        label = QLabel()
+        lay.addWidget(label)
+        cancel = QPushButton(t("İptal"))
+        lay.addWidget(cancel)
+        cancel.clicked.connect(dialog.reject)
+        dialog.finished.connect(lambda *_: stopped.set())
+        sections = src_text.split("\n")
+        key = (src_text, dst)
+        saved = checkpoints.setdefault(key, {})
+        class TranslationWorker(QThread):
+            progress = Signal(str)
+            result = Signal(object)
+            def run(self):
+                counts = {}
+                outputs = []
+                try:
+                    for i, part in enumerate(sections):
+                        def notify(name):
+                            if stopped.is_set():
+                                raise InterruptedError()
+                            self.progress.emit(f"{i+1}/{len(sections)} · {name}")
+                        if stopped.is_set():
+                            return
+                        if not part.strip():
+                            outputs.append(part)
+                            continue
+                        if i not in saved:
+                            value = ceviri.translate_section(part, dst, notify)
+                            if stopped.is_set():
+                                return
+                            saved[i] = value
+                        value, source = saved[i]
+                        outputs.append(value)
+                        counts[source] = counts.get(source, 0) + 1
+                    self.result.emit(("\n".join(outputs), " · ".join(f"{s} × {n}" for s,n in counts.items())))
+                except Exception as exc:
+                    if not stopped.is_set():
+                        self.progress.emit(t("Çeviri tamamlanamadı") + " · " + str(exc))
+        worker = TranslationWorker()
+        result = []
+        def done(value):
+            if not stopped.is_set():
+                result.append(value)
+                dialog.accept()
+        worker.progress.connect(label.setText)
+        worker.result.connect(done)
+        _alive.add(worker)
+        worker.finished.connect(lambda: _alive.discard(worker))
+        worker.start()
+        dialog.exec()
+        if result and text().strip() == src_text:
+            out, source = result[0]
+            TranslateResult(src_text, out, source, dst, target_widget, parent).exec()
+            checkpoints.pop(key, None)
 
     def menu():
         m = QMenu(b)
@@ -261,7 +303,7 @@ class TranslateResult(QDialog):
         lay = QVBoxLayout(self)
         how = {"ai": t("✦ Yapay zeka ile çevrildi"), "web": t("🌐 Çevrim içi çeviri servisiyle çevrildi"),
                "offline": t("📖 Çevrim dışı sözlükle kelime kelime çevrildi (yaklaşık) — internet olunca daha iyi çeviri alınır")}
-        note = QLabel(how.get(mode, ""))
+        note = QLabel(how.get(mode, mode))
         note.setObjectName("Muted")
         note.setWordWrap(True)
         lay.addWidget(note)

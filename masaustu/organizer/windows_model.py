@@ -1,4 +1,5 @@
 """Windows model selection and current-user protected provider credentials."""
+from contextvars import ContextVar
 import ctypes
 import hashlib
 import json
@@ -13,6 +14,9 @@ APP = "organizer"
 MODELS = ("DeepSeek-V4.1-Flash-1214-UNCENSORED", "Qwen-4-35B-A3B-Abliterated", "Qwen-3.6-35B-A3B-Abliterated")
 LOCAL = "http://127.0.0.1:18234/v1"
 ONLINE = "https://api.blackrock.build/v1"
+
+
+translation_progress = ContextVar("translation_progress", default=None)
 
 
 class Blob(ctypes.Structure):
@@ -67,6 +71,9 @@ def complete(messages, visual=False, feature="model", allow_online=True):
     model = config(feature)["model"]
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     def post(base, name, key=""):
+        notify = translation_progress.get() if feature == "translation" else None
+        if notify:
+            notify("VS Code · " + name + (" · online" if base == ONLINE else " · offline"))
         headers = {"Content-Type":"application/json"}
         if key:
             headers["Authorization"] = "Bearer " + key
@@ -75,7 +82,10 @@ def complete(messages, visual=False, feature="model", allow_online=True):
             body["chat_template_kwargs"] = {"enable_thinking": False}
         req = urllib.request.Request(base + "/chat/completions", json.dumps(body).encode(), headers)
         with opener.open(req, timeout=35) as response:
-            answer = json.load(response)["choices"][0]["message"]["content"]
+            choice = json.load(response)["choices"][0]
+            if feature == "translation" and choice.get("finish_reason") == "length":
+                raise ValueError("Incomplete translation")
+            answer = choice["message"]["content"]
         if not isinstance(answer, str) or not answer.strip():
             raise ValueError("Empty model response")
         storage.set("vscode.lastModel", ("VS Code · " + base + " · " + name))

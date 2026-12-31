@@ -180,3 +180,21 @@ def test_ceviriler_eksiksiz():
     for k, (en, ar) in i18n.STRINGS.items():
         for v in (en, ar):
             assert set(re.findall(r"\{(\w+)\}", k)) == set(re.findall(r"\{(\w+)\}", v)), k
+
+def test_section_sources_on_loss_and_recovery(monkeypatch):
+    from fccore import storage
+    from organizer import windows_model
+    monkeypatch.setattr(storage, "get", lambda key, default=None: default)
+    monkeypatch.setattr(windows_model, "config", lambda _: {"model": "office-test"})
+    attempts = []
+    def reply(*args, **kwargs):
+        attempts.append(kwargs["allow_online"])
+        windows_model.translation_progress.get()("VS Code · office-test · online")
+        if len(attempts) == 2:
+            raise zeka.AiError("net")
+        return "screw"
+    monkeypatch.setattr(zeka, "translate", reply)
+    sections = [ceviri.translate_section("vida", "en", lambda _: None) for _ in range(3)]
+    assert sections == [("screw", "VS Code · office-test · online"), ("screw", "Organizer sözlüğü · offline"),
+                        ("screw", "VS Code · office-test · online")]
+    assert attempts == [True, True, True]

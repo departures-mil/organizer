@@ -58,7 +58,7 @@
     box.append(select, login, input, FC.ui.el('label', null, [permission, labels[lang] || labels.en]));
     return box;
   }
-  async function request(messages, visual) {
+  async function request(messages, visual, onResult) {
     if (!available(visual)) throw new Error('OFFLINE');
     const body = JSON.stringify({model:selection(visual).id, messages, temperature:0});
     const id = String(++sequence);
@@ -71,7 +71,13 @@
       try { native().modelRequest(id, account(), body); }
       catch (error) { window.mobileModelResult(id, ''); }
     });
-    return JSON.parse(response).choices[0].message.content;
+    const data = JSON.parse(response);
+    const choice = data.choices[0];
+    if (onResult) {
+      if (choice.finish_reason === 'length') throw Error('Incomplete translation');
+      onResult(data.model || JSON.parse(body).model);
+    }
+    return choice.message.content;
   }
   function agent(app) {
     return {

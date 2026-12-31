@@ -84,8 +84,17 @@ def offline(text, src, dst):
     return "\n".join(out_lines), (known / total if total else 1.0)
 
 
+def dictionary_result(text, src, dst):
+    result, coverage = offline(text, src, dst)
+    if coverage < 1:
+        raise ValueError("Çeviri tamamlanamadı · Çevrimdışı sözlük")
+    return result, "offline"
+
+
 def web(text, src, dst):
-    q = urllib.parse.urlencode({"q": text[:480], "langpair": f"{src}|{dst}"})
+    if len(text.encode("utf-8")) > 500:
+        raise ValueError("MyMemory bölüm sınırı aşıldı")
+    q = urllib.parse.urlencode({"q": text, "langpair": f"{src}|{dst}"})
     with urllib.request.urlopen(f"{WEB_API}?{q}", timeout=12) as r:
         data = json.loads(r.read().decode("utf-8"))
     out = ((data.get("responseData") or {}).get("translatedText") or "").strip()
@@ -109,15 +118,33 @@ def translate(text, dst, src=None, allow_online=True):
                 return zeka.translate(text, src, dst, allow_online=allow_online), "ai"
             except zeka.AiError:
                 pass
-        return offline(text, src, dst)[0], "offline"
-    if allow_online:
-        if zeka.cfg():
-            try:
-                return zeka.translate(text, src, dst, allow_online=allow_online), "ai"
-            except zeka.AiError:
-                pass
+        return dictionary_result(text, src, dst)
+    if allow_online and zeka.cfg("translation"):
         try:
-            return web(text, src, dst), "web"
-        except Exception:
+            return zeka.translate(text, src, dst, allow_online=True), "ai"
+        except zeka.AiError:
             pass
-    return offline(text, src, dst)[0], "offline"
+    return dictionary_result(text, src, dst)
+
+def translate_section(text, dst, notify):
+    from fccore import storage
+    from . import windows_model, zeka
+    source = ""
+    def report(name):
+        nonlocal source
+        notify(name)
+        source = name
+    token = windows_model.translation_progress.set(report)
+    try:
+        out, mode = translate(text, dst, allow_online=not storage.get("update.localOnly", False))
+        if mode == "offline":
+            source = "Aynı dil" if detect(text) == dst else "Organizer sözlüğü"
+            report(source + " · offline")
+        elif mode == "web":
+            report("MyMemory · online")
+        elif not source:
+            cfg = zeka.cfg("translation")
+            report(cfg["provider"] + " · " + (cfg["model"] or zeka.provider_info(cfg["provider"])[2]) + " · online")
+        return out, source
+    finally:
+        windows_model.translation_progress.reset(token)
