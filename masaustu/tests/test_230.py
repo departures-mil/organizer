@@ -147,7 +147,9 @@ def test_otomatik_yedek(db, tmp_path):
     assert len(yedek.list_backups(tmp_path / "drive")) == 2
 
 
-def test_ceviri_cevrimdisi():
+def test_ceviri_cevrimdisi(monkeypatch):
+    from organizer import windows_model
+    monkeypatch.setattr(windows_model, "config", lambda _: None)
     out, ratio = ceviri.offline("Şarjlı matkap ve uç seti", "tr", "en")
     assert out == "cordless drill and bit set" and ratio == 1.0
     assert ceviri.offline("matkap", "tr", "ar")[0] == "مثقاب"

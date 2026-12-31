@@ -848,7 +848,9 @@ const I18N = Object.assign({
  "Yedek doğrulanamadı.": ["The backup could not be verified.", "تعذّر التحقق من النسخة الاحتياطية."],
  "Firebase üzerinden eşitle": ["Sync through Firebase", "المزامنة عبر Firebase"],
  "TLS sertifikasını kopyala": ["Copy TLS certificate", "نسخ شهادة TLS"],
- "Karşı cihazın Ayarlar bölümündeki TLS sertifikasını girin": ["Enter the TLS certificate from Settings on the paired device", "أدخل شهادة TLS من إعدادات الجهاز المقترن"]
+ "Karşı cihazın Ayarlar bölümündeki TLS sertifikasını girin": ["Enter the TLS certificate from Settings on the paired device", "أدخل شهادة TLS من إعدادات الجهاز المقترن"],
+ "Çeviri tamamlanamadı": ["Translation incomplete", "لم تكتمل الترجمة"],
+ "İptal": ["Cancel", "إلغاء"]
  },
  "defaults": {
   "Salon": [

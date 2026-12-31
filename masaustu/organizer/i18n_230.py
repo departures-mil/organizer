@@ -1,6 +1,8 @@
 """2.3.0 çevirileri (Türkçe anahtar: (English, العربية)). i18n.STRINGS'e eklenir; telefona export_i18n.py ile gider."""
 
 EK = {
+    "Çeviri tamamlanamadı": ("Translation incomplete", "لم تكتمل الترجمة"),
+    "İptal": ("Cancel", "إلغاء"),
     "Firebase üzerinden eşitle": ("Sync through Firebase", "المزامنة عبر Firebase"),
     "TLS sertifikasını kopyala": ("Copy TLS certificate", "نسخ شهادة TLS"),
     "Karşı cihazın Ayarlar bölümündeki TLS sertifikasını girin": ("Enter the TLS certificate from Settings on the paired device", "أدخل شهادة TLS من إعدادات الجهاز المقترن"),
