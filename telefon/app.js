@@ -2,7 +2,7 @@
  * tarih, not), sınıflandırma ağaçları, arama, sıralama, toplu taşıma/silme, ustalar ve dükkanlar, ayarlar, yedek, bulut. */
 "use strict";
 
-const APP_VERSION = "2.3.17";   // semver (2.2.0'dan beri ekranda da aynı); eski 2.1.0.x güncelleyicileri bunu "daha yeni" görür
+const APP_VERSION = "2.3.18";   // semver (2.2.0'dan beri ekranda da aynı); eski 2.1.0.x güncelleyicileri bunu "daha yeni" görür
 function goster(v) {
   const p = String(v === undefined ? APP_VERSION : (v || "")).trim().split(".").filter(x => x !== "");
   if (!p.length) return "";
@@ -963,7 +963,7 @@ function itemForm(uid, after, defaults) {
     build: () => el("div", null, [
       pe.node,
       el("button.btn.block", { text: t("✦  Fotoğraftan doldur (yapay zeka)"), onclick: aiFill }), aiMsg,
-      el("label.f", { text: t("Adı:") }), el("div.hrow", null, [name, translateButton(name)]),
+      el("label.f", { text: t("Adı:") }), el("div.hrow", null, [name, translateButton(name, uid, "name")]),
       el("label.f", { text: t("Adet:") }),
       el("div.stepper", null, [el("button", { text: "−", onclick: () => step(-1) }), qty, el("button", { text: "+", onclick: () => step(1) })]),
       el("label.f", { text: t("En az adet:") }), minQty,
@@ -981,7 +981,7 @@ function itemForm(uid, after, defaults) {
       el("div.hint", { text: t("Garanti bitiş tarihini girin; yaklaşınca program hatırlatır.") }),
       el("label.f", { text: t("Son kullanma tarihi:") }), expiry,
       el("div.hint", { text: t("İlaç, gıda, yangın tüpü, pil gibi eşyalarda son kullanma tarihi; yaklaşınca program hatırlatır.") }),
-      el("label.f", { text: t("Notlar:") }), el("div.hrow", { style: { alignItems: "flex-start" } }, [notes, translateButton(notes)]),
+      el("label.f", { text: t("Notlar:") }), el("div.hrow", { style: { alignItems: "flex-start" } }, [notes, translateButton(notes, uid, "notes")]),
       re.node,
       err,
     ]) });

@@ -26,6 +26,7 @@ LOCALES = {
 
 # "Bu sürümde neler yeni" (güncellemeden sonraki ilk açılış; latest.json notları yoksa bunlar gösterilir)
 NEWS = {
+    "2.3.18": {'tr': 'Çeviri menüsünden cihazda saklanan işe ve düzenlemelere devam edilebilir.', 'en': 'Resume a saved job and its edits from the translation menu on this device.', 'ar': 'استأنف العمل وتعديلاته المحفوظة على الجهاز من قائمة الترجمة.'},
     "2.3.17": {'tr': 'Çeviri bölümlerinde kullanılan kaynak ve tamamlanan bölüm sayısı gösterilir.', 'en': 'Translation progress shows the source and completed section counts.', 'ar': 'يعرض تقدم الترجمة المصدر وعدد المقاطع المكتملة.'},
     "2.3.15": {'tr': 'Mevcut yapay zekâ işlevlerinde metin ve görsel için uygun varsayılan model seçilir. Açık cihaz tercihleri korunur.', 'en': 'Existing AI features select the default model for text or images and retain explicit device preferences.', 'ar': 'تختار ميزات الذكاء الاصطناعي الحالية النموذج الافتراضي للنصوص أو الصور وتحفظ تفضيلات الجهاز الصريحة.'},
     "2.3.14": {'tr': 'Windows ayarlarında asistan, çeviri ve fotoğraftan doldurma için ayrı modeller seçilebilir. Fotoğraf listesi görüntü destekli hizmetleri gösterir.', 'en': 'Select independent Windows models for the assistant, translation and inventory photo fill. Photo choices support image input.', 'ar': 'اختر نماذج منفصلة في ويندوز للمساعد والترجمة وملء بيانات الأغراض من الصور.'},

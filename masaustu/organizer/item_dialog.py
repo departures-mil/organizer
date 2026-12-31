@@ -184,7 +184,7 @@ class ItemDialog(QDialog):
         from .ek_arayuz import DateField, translate_button
         nrow = QHBoxLayout()
         nrow.addWidget(self.name, 1)
-        nrow.addWidget(translate_button(self.name, self))
+        nrow.addWidget(translate_button(self.name, self, "name"))
         form.addRow(t("Adı:"), nrow)
 
         self.qty = QSpinBox()
@@ -283,7 +283,7 @@ class ItemDialog(QDialog):
         self.notes.setFixedHeight(110)
         notes_row = QHBoxLayout()
         notes_row.addWidget(self.notes, 1)
-        notes_row.addWidget(translate_button(self.notes, self), 0, Qt.AlignTop)
+        notes_row.addWidget(translate_button(self.notes, self, "notes"), 0, Qt.AlignTop)
         form.addRow(t("Notlar:"), notes_row)
         rlay.addLayout(sform)
 

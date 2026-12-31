@@ -94,9 +94,16 @@ def complete(messages, visual=False, feature="model", allow_online=True):
     consent = saved == "auto" or saved in (MODELS[1:] if visual else MODELS)
     if allow_online and consent and model in MODELS and (not visual or model.startswith("Qwen")) and not storage.get("update.localOnly", False):
         try:
-            key = credential("api.blackrock.build", storage.get("vscode.account","default"))
+            account = storage.get("vscode.account","default")
+            key = credential("api.blackrock.build", account)
             if key:
-                return post(ONLINE,model,key)
+                answer = post(ONLINE,model,key)
+                if feature != "translation" or (
+                    not storage.get("update.localOnly", False)
+                    and storage.get("vscode.account", "default") == account
+                    and storage.get("vscode." + feature, storage.get("vscode.model")) == saved
+                ):
+                    return answer
         except (OSError, KeyError, ValueError, IndexError):
             pass
     with opener.open(LOCAL + "/models",timeout=3) as response:

@@ -200,3 +200,21 @@ def test_section_sources_on_loss_and_recovery(monkeypatch):
     assert sections == [("screw", "VS Code · office-test · online"), ("screw", "Organizer sözlüğü · offline"),
                         ("screw", "VS Code · office-test · online")]
     assert attempts == [True, True, True]
+
+def test_translation_draft_reopens_after_upgrade(tmp_path):
+    from organizer.translation_drafts import Drafts
+    import pytest
+    first = Drafts(tmp_path, "item/notes")
+    job = first.start("vida\nsomun", "en")
+    older = first.list()[0]
+    job["done"]["0"] = ["screw", "dictionary"]
+    job["edited"] = "my correction"
+    job["state"] = "paused"
+    first.save(job)
+    after = Drafts(tmp_path, "item/notes")
+    assert after.list() == [job]
+    assert not Drafts(tmp_path, "other/notes").list()
+    with pytest.raises(ValueError):
+        first.save(older)
+    after.remove(job)
+    assert not after.list()

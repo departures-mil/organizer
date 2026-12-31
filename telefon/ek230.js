@@ -382,7 +382,7 @@ const Ceviri = {
         progress(source);
         try {
           const answer = await Zeka.translate(text, src, dst, model => { source = cfg.provider + " · " + model + " · online"; });
-          if (answer && answer.trim()) return [answer, source];
+          if (answer && answer.trim() && navigator.onLine !== false && !FC.storage.get("update.localOnly", false) && Zeka.cfg()?.model === cfg.model) return [answer, source];
         } catch (e) { /* Try the installed dictionary. */ }
       }
     }
@@ -390,20 +390,40 @@ const Ceviri = {
     return [this.offline(text, src, dst, true), "Organizer sözlüğü · offline"];
   },
 };
-function translateButton(target) {
-  let checkpoint;
+function translateButton(target, itemId, field) {
+  const prefix = "organizer.translation.v1." + JSON.stringify([itemId || "new",field]) + ".";
+  const device = window.Native;
+  const read = () => device?.translationCheckpoint ? device.translationCheckpoint(prefix) : localStorage.getItem(prefix);
+  function drafts() { return JSON.parse(read() || "[]"); }
+  function persist(job, remove = false) {
+    const old = read() || "";
+    const rows = JSON.parse(old || "[]");
+    const i = rows.findIndex(row => row.id === job.id);
+    if ((rows[i]?.revision || 0) !== job.revision) throw Error("Çeviri kaydı değişti");
+    if (remove) rows.splice(i,1);
+    else rows[i < 0 ? rows.length : i] = {...job, revision:job.revision + 1};
+    const next = JSON.stringify(rows);
+    if (device?.replaceTranslationCheckpoint) {
+      if (!device.replaceTranslationCheckpoint(prefix,old,next)) throw Error("Çeviri kaydı değişti");
+    } else localStorage.setItem(prefix,next);
+    job.revision++;
+  }
   return el("button.btn.tbtn", { type: "button", text: "🌐", title: t("Çevir (Türkçe · İngilizce · Arapça) — internet yoksa çevrim dışı sözlükle"),
     onclick: () => {
-      if (!target.value.trim()) { toast(t("Önce çevrilecek metni yazın.")); return; }
-      menu(t("Çevir"), [["tr", "Türkçe"], ["en", "English"], ["ar", "العربية"]].map(([c, n]) => [t("→ {x}", { x: n }), async () => {
-        const original = target.value;
-        if (!checkpoint || checkpoint.original !== original || checkpoint.lang !== c)
-          checkpoint = {original, lang:c, done:[]};
+      const existing = drafts();
+      const run = async (c, checkpoint) => {
+        const initial = target.value;
+        const original = checkpoint ? checkpoint.original : initial;
+        if (!original.trim()) { toast(t("Önce çevrilecek metni yazın.")); return; }
+        checkpoint ||= existing.find(j => j.original === original && j.lang === c) ||
+          {id:crypto.randomUUID(), revision:0, original, lang:c, source:"auto", done:[]};
+        checkpoint.state = "running";
+        persist(checkpoint);
         const saved = checkpoint.done;
         const parts = original.split("\n");
         const status = el("div.hint");
         const dismiss = sheet(t("Çeviri"), close => el("div", null, [status,
-          el("button.btn", {text:t("İptal"), onclick:close})]));
+          el("button.btn", {text:t("İptal"), onclick:() => { checkpoint.state="paused"; persist(checkpoint); close(); }})]));
         try {
           for (let i = saved.length; i < parts.length; i++) {
             const progress = source => {
@@ -414,13 +434,14 @@ function translateButton(target) {
             const entry = parts[i].trim() ? await Ceviri.translate(parts[i], c, progress) : [parts[i], ""];
             if (!status.isConnected) return;
             saved.push(entry);
+            persist(checkpoint);
           }
         } catch (error) {
           if (status.isConnected) status.textContent = t("Çeviri tamamlanamadı") + " · " + error.message;
           return;
         }
         dismiss();
-        if (target.value !== original) return;
+        if (target.value !== initial) return;
         const counts = new Map();
         for (const [, raw] of saved) {
           const source = raw === "offline" ? "Aynı dil · offline" : raw;
@@ -428,15 +449,20 @@ function translateButton(target) {
         }
         const note = Array.from(counts, ([source, n]) => source + " × " + n).join(" · ");
         const box = el("textarea.in", { dir: c === "ar" ? "rtl" : "ltr" });
-        box.value = saved.map(entry => entry[0]).join("\n");
-        checkpoint = null;
+        box.value = checkpoint.edited ?? saved.map(entry => entry[0]).join("\n");
+        box.oninput = () => { checkpoint.edited = box.value; persist(checkpoint); };
+        const applied = () => persist(checkpoint,true);
         sheet(t("Çeviri"), close => el("div", null, [el("div.hint", { text: note }), box, el("div.hrow", { style: { marginTop: "10px" } }, [
-          el("button.btn.primary.grow", { text: t("Yerine yaz"), onclick: () => { target.value = box.value.trim(); close(); } }),
+          el("button.btn.primary.grow", { text: t("Yerine yaz"), onclick: () => { applied(); target.value = box.value.trim(); close(); } }),
           el("button.btn.grow", { text: t("Altına ekle"), onclick: () => {
-            target.value = (target.value.trim() ? target.value.trim() + (target.tagName === "TEXTAREA" ? "\n" : " / ") : "") + box.value.trim(); close(); } }),
+            applied(); target.value = (target.value.trim() ? target.value.trim() + (target.tagName === "TEXTAREA" ? "\n" : " / ") : "") + box.value.trim(); close(); } }),
           el("button.btn", { text: t("Kopyala"), onclick: () => { if (Native && Native.copy) Native.copy(box.value); else navigator.clipboard.writeText(box.value); toast(t("Kopyala") + " ✓"); } }),
         ])]));
-      }]));
+      };
+      const entries = existing.map(j => ["↻ " + j.original.slice(0,40) + " → " + j.lang, () => run(j.lang,j)]);
+      for (const [c,n] of [["tr","Türkçe"],["en","English"],["ar","العربية"]])
+        entries.push([t("→ {x}", {x:n}), () => run(c)]);
+      menu(t("Çevir"),entries);
     } });
 }
 

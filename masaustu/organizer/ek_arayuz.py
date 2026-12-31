@@ -208,7 +208,7 @@ def _html(s):
 LANG_LABELS = (("tr", "Türkçe"), ("en", "English"), ("ar", "العربية"))
 
 
-def translate_button(target_widget, parent):
+def translate_button(target_widget, parent, field):
     """Bir metin alanının yanına konan "🌐" düğmesi: TR / EN / AR'ye çevirir, sonucu gösterir."""
     b = QPushButton("🌐")
     b.setToolTip(t("Çevir (Türkçe · İngilizce · Arapça) — internet yoksa çevrim dışı sözlükle"))
@@ -217,10 +217,15 @@ def translate_button(target_widget, parent):
     def text():
         return target_widget.toPlainText() if isinstance(target_widget, QPlainTextEdit) else target_widget.text()
 
-    checkpoints = {}
+    from .translation_drafts import Drafts
+    from threading import Lock
+    item = parent.item or {}
+    drafts = Drafts(parent.db.data_dir, str(item.get("uid") or item.get("id") or "new") + "/" + field)
+    lock = Lock()
 
-    def go(dst):
-        src_text = text().strip()
+    def go(dst, job=None):
+        initial = text()
+        src_text = job["original"] if job else initial
         if not src_text:
             info(parent, t("Çevir"), t("Önce çevrilecek metni yazın."))
             return
@@ -234,11 +239,22 @@ def translate_button(target_widget, parent):
         lay.addWidget(label)
         cancel = QPushButton(t("İptal"))
         lay.addWidget(cancel)
-        cancel.clicked.connect(dialog.reject)
+        def cancel_job():
+            stopped.set()
+            with lock:
+                job["state"] = "paused"
+                drafts.save(job)
+            dialog.reject()
+        cancel.clicked.connect(cancel_job)
         dialog.finished.connect(lambda *_: stopped.set())
         sections = src_text.split("\n")
-        key = (src_text, dst)
-        saved = checkpoints.setdefault(key, {})
+        job = job or next((j for j in drafts.list() if j["original"] == src_text and j["dst"] == dst), None)
+        if job is None:
+            job = drafts.start(src_text, dst)
+        else:
+            job["state"] = "running"
+            drafts.save(job)
+        saved = job["done"]
         class TranslationWorker(QThread):
             progress = Signal(str)
             result = Signal(object)
@@ -256,12 +272,17 @@ def translate_button(target_widget, parent):
                         if not part.strip():
                             outputs.append(part)
                             continue
-                        if i not in saved:
+                        key = str(i)
+                        if key not in saved:
                             value = ceviri.translate_section(part, dst, notify)
                             if stopped.is_set():
                                 return
-                            saved[i] = value
-                        value, source = saved[i]
+                            with lock:
+                                if stopped.is_set():
+                                    return
+                                saved[key] = value
+                                drafts.save(job)
+                        value, source = saved[key]
                         outputs.append(value)
                         counts[source] = counts.get(source, 0) + 1
                     self.result.emit(("\n".join(outputs), " · ".join(f"{s} × {n}" for s,n in counts.items())))
@@ -280,15 +301,23 @@ def translate_button(target_widget, parent):
         worker.finished.connect(lambda: _alive.discard(worker))
         worker.start()
         dialog.exec()
-        if result and text().strip() == src_text:
+        if result and text() == initial:
             out, source = result[0]
-            TranslateResult(src_text, out, source, dst, target_widget, parent).exec()
-            checkpoints.pop(key, None)
+            review = TranslateResult(src_text, job.get("edited", out), source, dst, target_widget, parent)
+            def edited():
+                job["edited"] = review.box.toPlainText()
+                drafts.save(job)
+            review.box.textChanged.connect(edited)
+            if review.exec() == QDialog.Accepted:
+                drafts.remove(job)
 
     def menu():
         m = QMenu(b)
+        for job in drafts.list():
+            label = "↻ " + job["original"][:40] + " → " + job["dst"]
+            m.addAction(label, lambda checked=False, j=job: go(j["dst"], j))
         for code, name in LANG_LABELS:
-            m.addAction(t("→ {x}", x=name), lambda c=code: go(c))
+            m.addAction(t("→ {x}", x=name), lambda checked=False, c=code: go(c))
         m.exec(b.mapToGlobal(b.rect().bottomLeft()))
     b.clicked.connect(menu)
     return b

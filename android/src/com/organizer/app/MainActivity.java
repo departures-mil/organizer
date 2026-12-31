@@ -278,6 +278,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean modelKeySave(String account, String key) {
             return ModelCredentials.save(MainActivity.this, account, key);
         }
+        @JavascriptInterface public String translationCheckpoint(String scope) {
+            try { return TranslationJournal.read(MainActivity.this, scope); }
+            catch (java.io.IOException e) { throw new IllegalStateException("Translation checkpoint unavailable", e); }
+        }
+        @JavascriptInterface public boolean replaceTranslationCheckpoint(String scope, String previous, String value) {
+            return TranslationJournal.replace(MainActivity.this, scope, previous, value);
+        }
         @JavascriptInterface public boolean modelKeyHas(String account) {
             return ModelCredentials.has(MainActivity.this, account);
         }
