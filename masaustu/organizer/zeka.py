@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 
 from .db import norm, parse_voice
-from . import filtre
+from . import filtre, windows_model
 
 PROVIDERS = [
     # (anahtar, ad, metin modeli, görüntü modeli, anahtar alma adresi)
@@ -34,25 +34,40 @@ class AiError(Exception):
 
 # ------------------------------------------------------------------ ayar
 def cfg():
+    selected = windows_model.config()
+    if selected:
+        return selected
     try:
         from fccore import storage
         a = storage.get("ai") or {}
     except Exception:
         a = {}
-    if a.get("key") and a.get("provider") in [p[0] for p in PROVIDERS]:
+    if storage.get("vscode.model") is not None:
+        return None
+    if a.get("provider") in [p[0] for p in PROVIDERS]:
+        account = a.get("account") or "default"
+        key = windows_model.credential(a["provider"], account, a.get("key") or "")
+        if a.get("key"):
+            a.pop("key")
+            storage.set("ai", a)
+        if not key:
+            return None
+        a["key"] = key
         return {"provider": a["provider"], "key": str(a["key"]).strip(), "model": (a.get("model") or "").strip()}
     return None
 
 
-def set_cfg(provider, key, model=""):
+def set_cfg(provider, key, model="", account="default"):
     from fccore import storage
-    if not key:
-        storage.set("ai", {"provider": provider or "gemini", "key": ""})
-    else:
-        storage.set("ai", {"provider": provider, "key": key.strip(), "model": (model or "").strip()})
+    if key.strip():
+        windows_model.credential(provider, account, key)
+    storage.remove("vscode.model")
+    storage.set("ai", {"provider": provider, "account": account, "model": model.strip()})
 
 
 def provider_info(pid):
+    if pid == "vscode":
+        return (pid, "VS Code", "", "", "")
     return next((p for p in PROVIDERS if p[0] == pid), PROVIDERS[0])
 
 
@@ -62,6 +77,15 @@ def call(prompt, image=None, mime="image/jpeg", max_tokens=900, conf=None):
     a = conf or cfg()
     if not a:
         raise AiError("nokey")
+    if a["provider"] == "vscode":
+        content = prompt
+        if image:
+            encoded = base64.b64encode(image).decode("ascii")
+            content = [{"type":"text","text":prompt},{"type":"image_url","image_url":{"url":f"data:{mime};base64,{encoded}"}}]
+        try:
+            return windows_model.complete([{"role":"user","content":content}], bool(image))
+        except Exception:
+            raise AiError("net") from None
     pid, key = a["provider"], a["key"]
     info = provider_info(pid)
     model = a.get("model") or (info[3] if image else info[2])

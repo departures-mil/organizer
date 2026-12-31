@@ -1,5 +1,5 @@
 {
-  "tr": "Telefonda asistan, çeviri ve fotoğraf önerileri için VS Code modeli seçimi ve cihaz içi seçenekler.",
-  "en": "Choose a VS Code model for phone assistant, translation and photo suggestions, with on-device assistant and dictionary fallback.",
-  "ar": "اختر نموذج VS Code للمساعد والترجمة واقتراحات الصور، مع المساعد والقاموس على الجهاز عند عدم الاتصال."
+  "tr": "Windows ayarlarında mevcut yapay zekâ işlevleri için VS Code modeli ve hesap seçimi eklendi. Anahtarları Windows korur.",
+  "en": "Choose a VS Code model and account for existing Windows AI features in Settings. Windows protects saved credentials.",
+  "ar": "اختر نموذج VS Code والحساب لميزات الذكاء الاصطناعي الحالية في إعدادات ويندوز. يحمي ويندوز المفاتيح المحفوظة."
 }

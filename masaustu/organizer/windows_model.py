@@ -1,0 +1,125 @@
+"""Windows model selection and current-user protected provider credentials."""
+import ctypes
+import hashlib
+import json
+import os
+from pathlib import Path
+import tempfile
+import urllib.request
+from ctypes import wintypes
+from fccore import storage
+
+APP = "organizer"
+MODELS = ("DeepSeek-V4.1-Flash-1214-UNCENSORED", "Qwen-4-35B-A3B-Abliterated", "Qwen-3.6-35B-A3B-Abliterated")
+LOCAL = "http://127.0.0.1:18234/v1"
+ONLINE = "https://api.blackrock.build/v1"
+
+
+class Blob(ctypes.Structure):
+    _fields_ = [("size", wintypes.DWORD), ("data", ctypes.c_void_p)]
+
+
+def protect(data, encrypt):
+    buf = ctypes.create_string_buffer(data)
+    source = Blob(len(data), ctypes.cast(buf, ctypes.c_void_p))
+    output = Blob()
+    api = ctypes.windll.crypt32
+    fn = api.CryptProtectData if encrypt else api.CryptUnprotectData
+    if not fn(ctypes.byref(source), None, None, None, None, 1, ctypes.byref(output)):
+        raise OSError("Windows credential protection unavailable")
+    try:
+        return ctypes.string_at(output.data, output.size)
+    finally:
+        ctypes.windll.kernel32.LocalFree(ctypes.c_void_p(output.data))
+
+
+def credential(provider, account, value=""):
+    identity = hashlib.sha256(json.dumps([provider, account]).encode()).hexdigest()
+    file = Path(os.environ["LOCALAPPDATA"]) / APP / "model-credentials" / identity
+    if value.strip():
+        encrypted = protect(value.strip().encode(), True)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=file.parent, delete=False) as out:
+            out.write(encrypted)
+        os.replace(out.name, file)
+    return protect(file.read_bytes(), False).decode() if file.exists() else ""
+
+
+def config():
+    model = storage.get("vscode.model", "")
+    if model not in (*MODELS, "vscode-local"):
+        return None
+    return {"provider":"vscode", "model":model}
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def complete(messages, visual=False):
+    model = config()["model"]
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    def post(base, name, key=""):
+        headers = {"Content-Type":"application/json"}
+        if key:
+            headers["Authorization"] = "Bearer " + key
+        req = urllib.request.Request(base + "/chat/completions", json.dumps({"model":name,"messages":messages}).encode(), headers)
+        with opener.open(req, timeout=35) as response:
+            return json.load(response)["choices"][0]["message"]["content"]
+    if model in MODELS and (not visual or model.startswith("Qwen")) and not storage.get("update.localOnly", False):
+        try:
+            key = credential("api.blackrock.build", storage.get("vscode.account","default"))
+            if key:
+                return post(ONLINE,model,key)
+        except (OSError, KeyError, ValueError, IndexError):
+            pass
+    with opener.open(LOCAL + "/models",timeout=3) as response:
+        models = [entry["id"] for entry in json.load(response)["data"]]
+    for name in models:
+        if "embed" in name.lower() or "rerank" in name.lower():
+            continue
+        if not visual or any(word in name.lower() for word in ("-vl","vision")):
+            return post(LOCAL,name)
+    raise OSError("Compatible local model unavailable")
+
+
+def card():
+    from PySide6.QtWidgets import QComboBox, QLineEdit, QPushButton
+    from fccore import widgets as W
+    c = W.Card("vscode-model","VS Code · DeepSeek / Qwen","sparkles",
+               "Çevrimiçi model seçimi bu işlev için veri gönderimine izin verir. DeepSeek ve Qwen 4 için WireGuard tünelini açın.")
+    select = QComboBox()
+    select.addItem("Cihaz araçları","")
+    select.addItem("VS Code · 127.0.0.1:18234","vscode-local")
+    for model in MODELS:
+        select.addItem(model,model)
+    select.setCurrentIndex(max(0, select.findData(storage.get("vscode.model",""))))
+    account = QLineEdit(storage.get("vscode.account","default"))
+    key = QLineEdit()
+    key.setEchoMode(QLineEdit.Password)
+    def changed(*_):
+        key.clear()
+        key.setEnabled(select.currentData() in MODELS)
+    changed()
+    select.currentIndexChanged.connect(changed)
+    account.textChanged.connect(lambda _: key.clear())
+    status = W.label("", "muted")
+    def save():
+        user = account.text().strip() or "default"
+        try:
+            if key.text().strip() and select.currentData() in MODELS:
+                credential("api.blackrock.build",user,key.text())
+            storage.set("vscode.account",user)
+            storage.set("vscode.model",select.currentData())
+            key.clear()
+            status.setText("✓")
+        except OSError:
+            status.setText("Windows anahtarı kaydedemedi.")
+    for title, widget in (("Model",select),("Hesap",account),("API key",key)):
+        c.add(W.field(title,widget))
+    button = QPushButton("Kaydet")
+    button.clicked.connect(save)
+    c.add(button)
+    c.add(status)
+    return c

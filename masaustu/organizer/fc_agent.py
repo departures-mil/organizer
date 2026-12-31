@@ -583,6 +583,8 @@ class Agent(QObject):
             a = self._ai() if callable(self._ai) else self._ai
         except Exception:
             a = None
+        if a and a.get('provider') == 'vscode':
+            return a
         return a if a and a.get('key') and a.get('provider') in ('gemini', 'openai', 'anthropic', 'groq') else None
 
     def ai_calls_today(self):
@@ -607,28 +609,37 @@ class Agent(QObject):
              'short, concrete, encouraging suggestions to improve how they work (focus, breaks, routines, using features better, '
              'finishing open tasks, syncing/backups). Each suggestion max 2 sentences, in ' + L +
              '. Answer ONLY with a JSON array of strings.\n\n' + json.dumps(self._digest(sm), ensure_ascii=False))
-        h = {'Content-Type': 'application/json'}
-        pr, k, model = a['provider'], a['key'], a.get('model')
-        if pr == 'gemini':
-            u = 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s' % (model or 'gemini-flash-latest', k)
-            body = {'contents': [{'parts': [{'text': p}]}]}
-            pick = lambda j: j['candidates'][0]['content']['parts'][0]['text']
-        elif pr == 'anthropic':
-            u = 'https://api.anthropic.com/v1/messages'
-            h.update({'x-api-key': k, 'anthropic-version': '2023-06-01'})
-            body = {'model': model or 'claude-haiku-5-5', 'max_tokens': 700, 'messages': [{'role': 'user', 'content': p}]}
-            pick = lambda j: j['content'][0]['text']
+        if a['provider'] == 'vscode':
+            from . import windows_model
+            own = sm.get('apps', {}).get(self.app, {})
+            counts = {name: int(own.get(name) or 0) for name in ('w','ses','err')}
+            prompt = 'Give short productivity suggestions in ' + L + ' as a JSON array. Usage counts: ' + json.dumps(counts)
+            self.d['ai'] = {'d': day_key(), 'n': self.ai_calls_today() + 1}
+            self._save()
+            s = windows_model.complete([{'role':'user','content':prompt}])
         else:
-            u = 'https://api.groq.com/openai/v1/chat/completions' if pr == 'groq' else 'https://api.openai.com/v1/chat/completions'
-            h['Authorization'] = 'Bearer ' + k
-            body = {'model': model or ('llama-3.3-70b-versatile' if pr == 'groq' else 'gpt-4o-mini'), 'messages': [{'role': 'user', 'content': p}]}
-            pick = lambda j: j['choices'][0]['message']['content']
-        self.d['ai'] = {'d': day_key(), 'n': self.ai_calls_today() + 1}
-        self._save()
-        req = urllib.request.Request(u, data=json.dumps(body).encode('utf-8'), headers=h, method='POST')
-        with urllib.request.urlopen(req, timeout=40) as r:
-            j = json.loads(r.read().decode('utf-8'))
-        s = str(pick(j) or '')
+            h = {'Content-Type': 'application/json'}
+            pr, k, model = a['provider'], a['key'], a.get('model')
+            if pr == 'gemini':
+                u = 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s' % (model or 'gemini-flash-latest', k)
+                body = {'contents': [{'parts': [{'text': p}]}]}
+                pick = lambda j: j['candidates'][0]['content']['parts'][0]['text']
+            elif pr == 'anthropic':
+                u = 'https://api.anthropic.com/v1/messages'
+                h.update({'x-api-key': k, 'anthropic-version': '2023-06-01'})
+                body = {'model': model or 'claude-haiku-5-5', 'max_tokens': 700, 'messages': [{'role': 'user', 'content': p}]}
+                pick = lambda j: j['content'][0]['text']
+            else:
+                u = 'https://api.groq.com/openai/v1/chat/completions' if pr == 'groq' else 'https://api.openai.com/v1/chat/completions'
+                h['Authorization'] = 'Bearer ' + k
+                body = {'model': model or ('llama-3.3-70b-versatile' if pr == 'groq' else 'gpt-4o-mini'), 'messages': [{'role': 'user', 'content': p}]}
+                pick = lambda j: j['choices'][0]['message']['content']
+            self.d['ai'] = {'d': day_key(), 'n': self.ai_calls_today() + 1}
+            self._save()
+            req = urllib.request.Request(u, data=json.dumps(body).encode('utf-8'), headers=h, method='POST')
+            with urllib.request.urlopen(req, timeout=40) as r:
+                j = json.loads(r.read().decode('utf-8'))
+            s = str(pick(j) or '')
         m = re.search(r'\[[\s\S]*\]', s)
         try:
             arr = json.loads(m.group(0) if m else s)

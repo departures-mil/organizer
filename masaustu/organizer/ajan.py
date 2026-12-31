@@ -5,8 +5,8 @@ AJAN = None
 def kur(app):
     global AJAN
     try:
-        from . import fc_agent, i18n, __version__
-        AJAN = fc_agent.Agent("organizer", __version__, lang=lambda: i18n.LANG, sync=True)
+        from . import fc_agent, i18n, __version__, windows_model
+        AJAN = fc_agent.Agent("organizer", __version__, lang=lambda: i18n.LANG, ai=windows_model.config, sync=True)
     except Exception:
         AJAN = None
     return AJAN

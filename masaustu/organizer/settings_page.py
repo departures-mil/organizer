@@ -1,6 +1,7 @@
 from datetime import datetime
 from pathlib import Path
 
+from . import windows_model
 from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QFileDialog, QFormLayout, QGridLayout,
@@ -186,7 +187,7 @@ class SettingsPage(QScrollArea):
             cards.append(self._cloud_card())
         if lan is not None:
             cards.append(self._lan_card())
-        cards += [self._data_card(), self._ai_card(), self._archive_card()]
+        cards += [self._data_card(), windows_model.card(), self._ai_card(), self._archive_card()]
         core = getattr(ctl, "core", None)
         about = {"version": __version__}
         if core is not None and core.updates is not None:
@@ -278,7 +279,11 @@ class SettingsPage(QScrollArea):
             self.ai_prov.addItem(name, pid)
         self.ai_prov.setCurrentIndex(max(0, self.ai_prov.findData(raw.get("provider") or "gemini")))
         c.add(field(t("Sağlayıcı:"), self.ai_prov, t("Google Gemini'nin ücretsiz kotası çoğu kullanım için yeterlidir.")))
-        self.ai_key = QLineEdit(raw.get("key") or "")
+        self.ai_account = QLineEdit(raw.get("account") or "default")
+        c.add(field("Hesap", self.ai_account))
+        self.ai_key = QLineEdit()
+        self.ai_account.textChanged.connect(lambda _: self.ai_key.clear())
+        self.ai_prov.currentIndexChanged.connect(lambda _: self.ai_key.clear())
         self.ai_key.setEchoMode(QLineEdit.Password)
         self.ai_key.setPlaceholderText(t("API anahtarı"))
         self.ai_key.setLayoutDirection(Qt.LeftToRight)
@@ -306,7 +311,8 @@ class SettingsPage(QScrollArea):
 
     def _ai_save(self):
         from . import zeka
-        zeka.set_cfg(self.ai_prov.currentData(), self.ai_key.text(), self.ai_model.text())
+        zeka.set_cfg(self.ai_prov.currentData(), self.ai_key.text(), self.ai_model.text(), self.ai_account.text().strip() or "default")
+        self.ai_key.clear()
         self.ai_status.setText(t("Durum: anahtar girilmiş ✓") if zeka.cfg() else t("Durum: anahtar yok — çevrim dışı çalışır"))
 
     def _ai_test(self):

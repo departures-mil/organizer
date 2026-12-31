@@ -100,8 +100,17 @@ def translate(text, dst, src=None, allow_online=True):
     src = src or detect(text)
     if not text or src == dst:
         return text, "offline"
+    from fccore import storage
+    from . import windows_model, zeka
+    if storage.get("vscode.model") is not None:
+        selected = windows_model.config()
+        if selected and (allow_online or selected["model"] == "vscode-local" or storage.get("update.localOnly", False)):
+            try:
+                return zeka.translate(text, src, dst), "ai"
+            except zeka.AiError:
+                pass
+        return offline(text, src, dst)[0], "offline"
     if allow_online:
-        from . import zeka
         if zeka.cfg():
             try:
                 return zeka.translate(text, src, dst), "ai"
