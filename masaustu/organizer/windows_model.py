@@ -67,7 +67,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def complete(messages, visual=False, feature="model", allow_online=True):
+def complete(messages, visual=False, feature="model", allow_online=True, required_local=None):
     model = config(feature)["model"]
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     def post(base, name, key=""):
@@ -92,7 +92,7 @@ def complete(messages, visual=False, feature="model", allow_online=True):
         return answer
     saved = storage.get("vscode." + feature, storage.get("vscode.model"))
     consent = saved == "auto" or saved in (MODELS[1:] if visual else MODELS)
-    if allow_online and consent and model in MODELS and (not visual or model.startswith("Qwen")) and not storage.get("update.localOnly", False):
+    if required_local is None and allow_online and consent and model in MODELS and (not visual or model.startswith("Qwen")) and not storage.get("update.localOnly", False):
         try:
             account = storage.get("vscode.account","default")
             key = credential("api.blackrock.build", account)
@@ -113,6 +113,8 @@ def complete(messages, visual=False, feature="model", allow_online=True):
         models.sort(key=lambda entry: entry["id"] != "qwen3.5-9b")
     for entry in models:
         name = entry["id"]
+        if required_local and name != required_local:
+            continue
         modalities = entry.get("architecture", {}).get("input_modalities", [])
         if "embed" in name.lower() or "rerank" in name.lower():
             continue

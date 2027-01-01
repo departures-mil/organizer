@@ -375,7 +375,10 @@ const Ceviri = {
     text = String(text || "").trim();
     const src = this.detect(text);
     if (!text || src === dst) return [text, "offline"];
-    if (navigator.onLine !== false && !FC.storage.get("update.localOnly", false)) {
+    if (window.Native) {
+      const entry = await MobileModel.translate(text, src, dst, progress);
+      if (entry) return entry;
+    } else if (navigator.onLine !== false && !FC.storage.get("update.localOnly", false)) {
       const cfg = Zeka.cfg();
       if (cfg) {
         let source = cfg.provider + " · " + (cfg.model || Zeka.info(cfg.provider)[2]) + " · online";

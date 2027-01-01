@@ -314,6 +314,21 @@ class LanServer(QObject):
     _lock = threading.Lock()
 
     def handle(self, path, body):
+        if path == "/organizer/lan/translate":
+            from .windows_model import complete
+            text, src, dst = (body.get(k) for k in ("text", "src", "dst"))
+            languages = ("tr", "en", "ar")
+            if not isinstance(text, str) or not 0 < len(text) <= 12000 or src not in languages or dst not in languages:
+                return {"error": "invalid_translation"}
+            model = "qwen3.5-9b"
+            try:
+                answer = complete([
+                    {"role": "system", "content": f"Translate inventory text from {src} to {dst}. Return only the translation."},
+                    {"role": "user", "content": text},
+                ], feature="translation", allow_online=False, required_local=model)
+            except Exception:
+                return {"error": "local_model_unavailable"}
+            return {"translation": answer, "model": model}
         if path == "/organizer/lan/revision":
             return {"version": self.record_revision.current()}
         if path == "/organizer/lan/sync":

@@ -1,5 +1,5 @@
 {
-  "tr": "Çeviri menüsünden cihazda saklanan işe ve düzenlemelere devam edilebilir.",
-  "en": "Resume a saved job and its edits from the translation menu on this device.",
-  "ar": "استأنف العمل وتعديلاته المحفوظة على الجهاز من قائمة الترجمة."
+  "tr": "Android çevirisi izin verilen modeller arasında geçiş yapar.",
+  "en": "Android translation retries permitted online and paired local models.",
+  "ar": "تنتقل الترجمة بين النماذج المسموح بها على أندرويد."
 }

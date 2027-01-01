@@ -206,6 +206,32 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 't
     return {reply, rejected, models:sent.map(call => call.model), offline};
   });
   assert.deepStrictEqual(routing, {reply:'synthetic reply',rejected:true,models:['Qwen-4-35B-A3B-Abliterated','DeepSeek-V4.1-Flash-1214-UNCENSORED','Qwen-4-35B-A3B-Abliterated','DeepSeek-V4.1-Flash-1214-UNCENSORED'],offline:true});
+  const transitions = await p.evaluate(async () => {
+    const attempts = [];
+    window.Native.modelRequest = (id, account, body) => {
+      attempts.push(JSON.parse(body).model);
+      window.mobileModelResult(id, '');
+    };
+    Lan.peer = () => 'synthetic:123';
+    Lan.available = () => true;
+    Lan.keyFor = async () => 'synthetic';
+    Lan.post = async () => {
+      attempts.push('local');
+      return {model:'qwen3.5-9b', translation:'screw'};
+    };
+    localStorage.setItem('mobileModel.translationPeer', Lan.peer());
+    FC.storage.set('update.localOnly', false);
+    const interrupted = await Ceviri.translate('vida', 'en');
+    FC.storage.set('update.localOnly', true);
+    const offline = await Ceviri.translate('vida', 'en');
+    localStorage.removeItem('mobileModel.translationPeer');
+    const dictionary = await Ceviri.translate('vida', 'en');
+    return {attempts, interrupted, offline, dictionary};
+  });
+  assert.deepStrictEqual(transitions.attempts, ['DeepSeek-V4.1-Flash-1214-UNCENSORED', 'Qwen-4-35B-A3B-Abliterated', 'local', 'local']);
+  assert.deepStrictEqual(transitions.interrupted, ['screw', 'VS Code · qwen3.5-9b · offline']);
+  assert.deepStrictEqual(transitions.offline, transitions.interrupted);
+  assert.deepStrictEqual(transitions.dictionary, ['screw', 'Organizer sözlüğü · offline']);
   const photoPage = await browser.newPage();
   await photoPage.route(/^https:/, r => r.abort());
   await photoPage.addInitScript(() => localStorage.setItem('fc.onboarding.done', 'true'));
