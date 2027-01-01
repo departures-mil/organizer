@@ -68,7 +68,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def complete(messages, visual=False, feature="model", allow_online=True, required_local=None):
-    model = config(feature)["model"]
+    model = required_local or config(feature)["model"]
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     def post(base, name, key=""):
         notify = translation_progress.get() if feature == "translation" else None
@@ -82,7 +82,10 @@ def complete(messages, visual=False, feature="model", allow_online=True, require
             body["chat_template_kwargs"] = {"enable_thinking": False}
         req = urllib.request.Request(base + "/chat/completions", json.dumps(body).encode(), headers)
         with opener.open(req, timeout=35) as response:
-            choice = json.load(response)["choices"][0]
+            data = json.load(response)
+            if required_local and data.get("model", name) != required_local:
+                raise ValueError("Unexpected local model")
+            choice = data["choices"][0]
             if feature == "translation" and choice.get("finish_reason") == "length":
                 raise ValueError("Incomplete translation")
             answer = choice["message"]["content"]

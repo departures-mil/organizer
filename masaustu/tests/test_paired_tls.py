@@ -44,3 +44,26 @@ def test_paired_tls_delivery(tmp_path, monkeypatch):
         server.stop()
         listener.conn.close()
         sender.conn.close()
+
+
+def test_paired_translation_uses_only_required_local_model(monkeypatch):
+    import io
+    import json
+    from organizer import windows_model
+
+    requests = []
+    class Runtime:
+        def open(self, request, timeout):
+            if isinstance(request, str):
+                assert request == windows_model.LOCAL + "/models"
+                return io.BytesIO(b'{"data":[{"id":"other"},{"id":"qwen3.5-9b"}]}')
+            assert request.full_url == windows_model.LOCAL + "/chat/completions"
+            requests.append(json.loads(request.data))
+            return io.BytesIO(b'{"model":"qwen3.5-9b","choices":[{"message":{"content":"screw"}}]}')
+
+    monkeypatch.setattr(windows_model.urllib.request, "build_opener", lambda *args: Runtime())
+    monkeypatch.setattr(windows_model.storage, "get", lambda *args: None)
+    monkeypatch.setattr(windows_model.storage, "set", lambda *args: None)
+    reply = lan.LanServer.handle(None, "/organizer/lan/translate", {"src":"tr", "dst":"en", "text":"vida"})
+    assert reply == {"translation":"screw", "model":"qwen3.5-9b"}
+    assert [r["model"] for r in requests] == ["qwen3.5-9b"]
